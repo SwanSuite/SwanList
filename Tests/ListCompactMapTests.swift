@@ -1,3 +1,10 @@
+//
+//  ListCompactMapTests.swift
+//  SwanList
+//
+//  Copyright © 2026 SwanSuite. Licensed under the MIT License.
+//
+
 import SwanCore
 import SwanList
 import Testing

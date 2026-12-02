@@ -2,7 +2,7 @@
 // swift-tools-version: 6.0
 //
 //  Package.swift
-//  SwanCore
+//  SwanList
 //
 //  Created by Stanislav Pletnev on 2026-07-31.
 //  Copyright © 2026 SwanSuite. Licensed under the MIT License.

@@ -1,6 +1,6 @@
 //
 //  ElementRemover.swift
-//  SwanCore
+//  SwanList
 //
 //  Created by Stanislav Pletnev on 2026-08-09.
 //  Copyright © 2026 SwanSuite. Licensed under the MIT License.

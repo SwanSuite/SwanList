@@ -1,3 +1,11 @@
+//
+//  ListIterator+compactMap.swift
+//  SwanList
+//
+//  Created by Stanislav Pletnev on 2026-12-02.
+//  Copyright © 2026 SwanSuite. Licensed under the MIT License.
+//
+
 public extension ListIterator {
     /// Collects values along the specified links, omitting `nil` transform results.
     ///

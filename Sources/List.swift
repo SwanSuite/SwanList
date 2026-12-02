@@ -1,6 +1,6 @@
 //
 //  List.swift
-//  SwanCore
+//  SwanList
 //
 //  Created by Stanislav Pletnev on 2026-07-18.
 //  Copyright © 2026 Anobisoft. Licensed under the MIT License.

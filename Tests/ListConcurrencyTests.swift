@@ -1,3 +1,10 @@
+//
+//  ListConcurrencyTests.swift
+//  SwanList
+//
+//  Copyright © 2026 SwanSuite. Licensed under the MIT License.
+//
+
 import Foundation
 import os
 import SwanCore
