@@ -6,294 +6,204 @@
 //  Copyright © 2026 SwanSuite. Licensed under the MIT License.
 //
 
-import Testing
+import Dispatch
 import Foundation
 import os
 import SwanCore
 import SwanList
+import Testing
 
 extension Tag {
     @Tag static var performance: Self
 }
 
-// ==========================================
-// MARK: - List Performance Execution Suite
-// ==========================================
-
-@Suite("Performance Isolation Wrapper", .serialized, .tags(.performance))
+@Suite("List benchmarks", .serialized, .tags(.performance))
 struct AllPerformanceTests {
-
-    // ==========================================
-    // MARK: - List Sequential Write Benchmarks
-    // ==========================================
-
-    @Suite("List Sequential Write Performance Suite", .serialized, .tags(.performance))
-    struct ListSequentialWritePerformanceTests {
-
-        @Test("List + VoidLock: Zero-overhead baseline benchmark profile for single-threaded mutation", .tags(.performance))
-        func testPerformanceVoid() {
-            let list = List<Int, VoidLock>()
-            let clock = ContinuousClock()
-
-            let duration = clock.measure {
-                for i in 0...500_000 { list <+ i }
-            }
-
-            print("VoidRWLock Append Duration: \(duration)")
-            #expect(duration < .seconds(0.3))
-        }
-
-        @Test("List + OSAllocatedUnfairLock: Native OS kernel lock baseline performance profiling", .tags(.performance))
-        func testPerformanceOSUnfair() {
-            let list = List<Int, OSAllocatedUnfairLock>()
-            let clock = ContinuousClock()
-
-            let duration = clock.measure {
-                for i in 0...500_000 { list <+ i }
-            }
-
-            print("OSAllocatedUnfairLock Append Duration: \(duration)")
-            #expect(duration < .seconds(0.3))
-        }
-
-        @Test("List + RWLock: Strict cross-platform mutex performance layout profile", .tags(.performance))
-        func testPerformanceRWLock() {
-            let list = List<Int, RWLock>()
-            let clock = ContinuousClock()
-
-            let duration = clock.measure {
-                for i in 0...500_000 { list <+ i }
-            }
-
-            print("PosixRWLock Append Duration: \(duration)")
-            #expect(duration < .seconds(0.3))
-        }
+    @Test
+    func sequentialAppend() {
+        benchmarkAppend(VoidLock.self)
+        benchmarkAppend(OSAllocatedUnfairLock<Void>.self)
+        benchmarkAppend(RWLock.self)
     }
 
+    @Test
+    func concurrentTraversal() {
+        benchmarkTraversal(VoidLock.self)
+        benchmarkTraversal(OSAllocatedUnfairLock<Void>.self)
+        benchmarkTraversal(RWLock.self)
+    }
 
-    // ==============================================
-    // MARK: - List Concurrent Read Performance Suite
-    // ==============================================
+    @Test
+    func concurrentAppend() {
+        benchmarkConcurrentAppend(OSAllocatedUnfairLock<Void>.self)
+        benchmarkConcurrentAppend(RWLock.self)
+    }
 
-    @Suite("List Concurrent Read Performance Suite", .serialized, .tags(.performance))
-    struct ListConcurrentReadPerformanceTests {
+    @Test
+    func mixedReadWrite() {
+        benchmarkMixedReadWrite(OSAllocatedUnfairLock<Void>.self)
+        benchmarkMixedReadWrite(RWLock.self)
+    }
 
-        @Test("List + VoidLock: Baseline execution profile for thread-free concurrent simulation", .tags(.performance))
-        func testConcurrentReadVoid() async throws {
-            let list = List<Int, VoidLock>()
-            let duration = try await executeConcurrentReadBenchmark(for: list)
-            #expect(duration < .seconds(1.0))
+    @Test
+    func nodeRemoval() {
+        benchmarkRemoval(OSAllocatedUnfairLock<Void>.self)
+        benchmarkRemoval(RWLock.self)
+    }
+
+    @Test
+    func concurrentLongReadHandlers() {
+        let unfairPeak = benchmarkLongReadHandlers(OSAllocatedUnfairLock<Void>.self)
+        let sharedPeak = benchmarkLongReadHandlers(RWLock.self)
+
+        #expect(unfairPeak == 1)
+        #expect(sharedPeak > 1)
+    }
+
+    private func benchmarkAppend<Lock: RWLocking>(_ lock: Lock.Type) {
+        let list = List<Int, Lock>()
+        let count = 100_000
+        measure("sequential-append", lock: lock) {
+            for value in 0..<count {
+                list.pushBack(value)
+            }
+        }
+        #expect(list.count == count)
+        #expect(list.head?.object == 0)
+        #expect(list.tail?.object == count - 1)
+    }
+
+    private func benchmarkTraversal<Lock: RWLocking>(_ lock: Lock.Type) {
+        let count = 100_000
+        let workers = 4
+        let rounds = 4
+        let list = makeList(lock, count: count)
+        let totals = OSAllocatedUnfairLock(initialState: Int64(0))
+        measure("concurrent-traversal", lock: lock) {
+            DispatchQueue.concurrentPerform(iterations: workers) { _ in
+                var total: Int64 = 0
+                for _ in 0..<rounds {
+                    list.forEach { total += Int64($0) }
+                }
+                totals.withLock { [total] in $0 += total }
+            }
+        }
+        let expected = Int64(count) * Int64(count - 1) / 2 * Int64(workers * rounds)
+        #expect(totals.withLock { $0 } == expected)
+    }
+
+    private func benchmarkConcurrentAppend<Lock: RWLocking>(_ lock: Lock.Type) {
+        let list = List<Int, Lock>()
+        let workers = 4
+        let countPerWorker = 25_000
+        measure("concurrent-append", lock: lock) {
+            DispatchQueue.concurrentPerform(iterations: workers) { worker in
+                for index in 0..<countPerWorker {
+                    list.pushBack(worker * countPerWorker + index)
+                }
+            }
+        }
+        #expect(list.count == workers * countPerWorker)
+        #expect(list.compactMap().sorted() == Array(0..<(workers * countPerWorker)))
+    }
+
+    private func benchmarkMixedReadWrite<Lock: RWLocking>(_ lock: Lock.Type) {
+        let count = 50_000
+        let list = makeList(lock, count: count)
+        let observedCounts = OSAllocatedUnfairLock(initialState: [Int]())
+        measure("mixed-read-write", lock: lock) {
+            DispatchQueue.concurrentPerform(iterations: 4) { worker in
+                if worker == 0 {
+                    for value in count..<(count + 1_000) {
+                        list.pushBack(value)
+                        let _: Int? = list.popFront()
+                    }
+                } else {
+                    var counts: [Int] = []
+                    for _ in 0..<4 {
+                        var visited = 0
+                        list.forEach { _ in visited += 1 }
+                        counts.append(visited)
+                    }
+                    observedCounts.withLock { [counts] in $0.append(contentsOf: counts) }
+                }
+            }
+        }
+        let counts = observedCounts.withLock { $0 }
+        #expect(counts.count == 12)
+        #expect(counts.allSatisfy { (count...(count + 1)).contains($0) })
+        #expect(list.compactMap() == Array(1_000..<(count + 1_000)))
+    }
+
+    private func benchmarkRemoval<Lock: RWLocking>(_ lock: Lock.Type) {
+        let count = 100_000
+        let list = List<Int, Lock>()
+        var nodes: [ListElement<Int>] = []
+        for value in 0..<count {
+            let node = ListElement(value)
+            list.pushBack(node)
+            if value.isMultiple(of: 2) {
+                nodes.append(node)
+            }
         }
 
-        @Test("List + OSAllocatedUnfairLock: Concurrent read benchmark profile under native kernel lock", .tags(.performance))
-        func testConcurrentReadOSUnfair() async throws {
-            let list = List<Int, OSAllocatedUnfairLock>()
-            let duration = try await executeConcurrentReadBenchmark(for: list)
-            #expect(duration < .seconds(2.0))
+        measure("node-removal", lock: lock) {
+            for node in nodes {
+                list.remove(node)
+            }
         }
+        #expect(list.count == count - nodes.count)
+        #expect(list.compactMap().allSatisfy { !$0.isMultiple(of: 2) })
+    }
 
-        @Test("List + RWLock: Massively parallel read scaling benchmark profile", .tags(.performance))
-        func testConcurrentReadRWLock() async throws {
-            let list = List<Int, RWLock>()
-            let duration = try await executeConcurrentReadBenchmark(for: list)
-            #expect(duration < .seconds(4.0))
-        }
-
-        // ==========================================
-        // MARK: - Private Benchmark Core Runner
-        // ==========================================
-
-        private func executeConcurrentReadBenchmark<L: RWLocking>(
-            for list: List<Int, L>,
-            threads: UInt = 8,
-            iterationsPerThread: UInt = 4
-        ) async throws -> Duration {
-            for i in 0...100_000 { list <+ i }
-
-            let clock = ContinuousClock()
-
-            let duration = await clock.measure {
-                await withTaskGroup(of: Void.self) { group in
-                    for _ in 0..<threads {
-                        group.addTask {
-                            for _ in 0..<iterationsPerThread {
-                                list.forEach { _ in }
-                            }
+    private func benchmarkLongReadHandlers<Lock: RWLocking>(_ lock: Lock.Type) -> Int {
+        let list = makeList(lock, count: 1)
+        let workers = 4
+        let rounds = 3
+        let readership = OSAllocatedUnfairLock(initialState: Readership())
+        measure("concurrent-long-read-handlers", lock: lock) {
+            DispatchQueue.concurrentPerform(iterations: workers) { _ in
+                for _ in 0..<rounds {
+                    list.forEach { _ in
+                        readership.withLock {
+                            $0.active += 1
+                            $0.peak = max($0.peak, $0.active)
+                        }
+                        // A synthetic wait isolates the cost of serializing long read handlers.
+                        Thread.sleep(forTimeInterval: 0.02)
+                        readership.withLock {
+                            $0.active -= 1
+                            $0.completed += 1
                         }
                     }
-                    await group.waitForAll()
                 }
             }
-
-            print("\(String(describing: L.self)): Concurrent Read Duration (100_000 records, \(iterationsPerThread) iterations, \(threads) threads): \(duration)")
-            return duration
         }
+
+        let result = readership.withLock { $0 }
+        #expect(result.active == 0)
+        #expect(result.completed == workers * rounds)
+        print("Peak concurrent readers (\(lock)): \(result.peak)")
+        return result.peak
     }
 
-
-    // ==============================================
-    // MARK: - List Concurrent Write Performance Suite
-    // ==============================================
-
-    @Suite("List Concurrent Write Performance Suite", .serialized, .tags(.performance))
-    struct ListConcurrentWritePerformanceTests {
-
-        @Test("List + OSAllocatedUnfairLock: Heavy concurrent append operations under native kernel lock", .tags(.performance))
-        func testConcurrentWriteOSUnfair() async throws {
-            let list = List<Int, OSAllocatedUnfairLock>()
-            let duration = try await executeConcurrentWriteBenchmark(for: list)
-            #expect(duration < .seconds(0.3))
+    private func makeList<Lock: RWLocking>(_ lock: Lock.Type, count: Int) -> List<Int, Lock> {
+        let list = List<Int, Lock>()
+        for value in 0..<count {
+            list.pushBack(value)
         }
-
-        @Test("List + RWLock: Heavy concurrent append operations under POSIX write-exclusive mutex", .tags(.performance))
-        func testConcurrentWriteRWLock() async throws {
-            let list = List<Int, RWLock>()
-            let duration = try await executeConcurrentWriteBenchmark(for: list)
-            #expect(duration < .seconds(0.8))
-        }
-
-        // ==========================================
-        // MARK: - Private Benchmark Core Runner
-        // ==========================================
-
-        private func executeConcurrentWriteBenchmark<L: RWLocking>(
-            for list: List<Int, L>,
-            threads: UInt = 4,
-            appendsPerThread: UInt = 50_000
-        ) async throws -> Duration {
-            let clock = ContinuousClock()
-
-            let duration = await clock.measure {
-                await withTaskGroup(of: Void.self) { group in
-                    for threadIndex in 0..<threads {
-                        group.addTask {
-                            let baseOffset = Int(threadIndex * appendsPerThread)
-                            for i in 0..<appendsPerThread {
-                                list <+ (baseOffset + Int(i))
-                            }
-                        }
-                    }
-                    await group.waitForAll()
-                }
-            }
-
-            print("\(String(describing: L.self)): Concurrent Write Duration (\(threads * appendsPerThread) total appends, \(threads) parallel workers): \(duration)")
-            return duration
-        }
+        return list
     }
 
-
-    // ==============================================
-    // MARK: - List Mixed Read-Write Performance Suite
-    // ==============================================
-
-    @Suite("List Mixed Read-Write Performance Suite", .serialized, .tags(.performance))
-    struct ListMixedReadWritePerformanceTests {
-
-        @Test("List + OSAllocatedUnfairLock: Mixed read-write pipeline contention layout under native lock", .tags(.performance))
-        func testMixedReadWriteOSUnfair() async throws {
-            let list = List<Int, OSAllocatedUnfairLock>()
-            let duration = try await executeMixedReadWriteBenchmark(for: list)
-            #expect(duration < .seconds(0.8))
-        }
-
-        @Test("List + RWLock: Mixed read-write pipeline layout utilizing shared-reader advantages", .tags(.performance))
-        func testMixedReadWriteRWLock() async throws {
-            let list = List<Int, RWLock>()
-            let duration = try await executeMixedReadWriteBenchmark(for: list)
-            #expect(duration < .seconds(2.0))
-        }
-
-        // ==========================================
-        // MARK: - Private Benchmark Core Runner
-        // ==========================================
-
-        private func executeMixedReadWriteBenchmark<L: RWLocking>(
-            for list: List<Int, L>,
-            readerThreads: UInt = 6,
-            writerThreads: UInt = 2,
-            iterations: UInt = 5
-        ) async throws -> Duration {
-            for i in 0..<50_000 { list <+ i }
-
-            let clock = ContinuousClock()
-
-            let duration = await clock.measure {
-                await withTaskGroup(of: Void.self) { group in
-                    for _ in 0..<readerThreads {
-                        group.addTask {
-                            for _ in 0..<iterations {
-                                list.forEach { _ in }
-                            }
-                        }
-                    }
-
-                    for writerIndex in 0..<writerThreads {
-                        group.addTask {
-                            let baseOffset = Int(writerIndex * 1000)
-                            for i in 0..<1000 {
-                                list <+ (baseOffset + i)
-                                _ = ^list
-                            }
-                        }
-                    }
-
-                    await group.waitForAll()
-                }
-            }
-
-            print("\(String(describing: L.self)): Mixed Contentions Duration (\(readerThreads) Readers, \(writerThreads) Writers): \(duration)")
-            return duration
-        }
+    private func measure<Lock: RWLocking>(_ workload: String, lock: Lock.Type, _ body: () -> Void) {
+        let elapsed = ContinuousClock().measure(body).components
+        let seconds = Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
+        print("SWANLIST_BENCHMARK \(workload) \(lock) \(seconds)")
     }
 
-
-    // ==============================================
-    // MARK: - List Node Excision O(1) Performance Suite
-    // ==============================================
-
-    @Suite("List Node Excision Performance Suite", .serialized, .tags(.performance))
-    struct ListNodeExcisionPerformanceTests {
-
-        @Test("List + OSAllocatedUnfairLock: Single-threaded O(1) intermediate node removal efficiency profile", .tags(.performance))
-        func testNodeExcisionOSUnfair() {
-            let list = List<Int, OSAllocatedUnfairLock>()
-            executeExcisionBenchmark(for: list)
-        }
-
-        @Test("List + RWLock: Single-threaded O(1) intermediate node removal under POSIX write mutex", .tags(.performance))
-        func testNodeExcisionRWLock() {
-            let list = List<Int, RWLock>()
-            executeExcisionBenchmark(for: list)
-        }
-
-        // ==========================================
-        // MARK: - Private Benchmark Core Runner
-        // ==========================================
-
-        private func executeExcisionBenchmark<L: RWLocking>(for list: List<Int, L>, totalElements: Int = 100_000) {
-            var references: [ListElement<Int>] = []
-            references.reserveCapacity(totalElements / 2)
-
-            for i in 0..<totalElements {
-                list <+ i
-                if i % 2 == 0, let currentTailNode = list.tail {
-                    references.append(currentTailNode)
-                }
-            }
-
-            let clock = ContinuousClock()
-
-            let duration = clock.measure {
-                for elementRef in references {
-                    list.remove(elementRef)
-                }
-            }
-
-            print("\(String(describing: L.self)): O(1) Excision Duration (\(references.count) nodes dropped out of \(totalElements)): \(duration)")
-            #expect(list.count == UInt(totalElements - references.count))
-            #expect(duration < .seconds(0.1))
-        }
+    private struct Readership: Sendable {
+        var active = 0
+        var peak = 0
+        var completed = 0
     }
-
 }

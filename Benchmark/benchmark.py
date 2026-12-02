@@ -1,125 +1,87 @@
 #!/usr/bin/env python3
-import os
-import sys
-import subprocess
-import re
+"""Run the SwanList performance suite in Release and summarize its measurements."""
+
 import argparse
 from collections import defaultdict
-import math
+from pathlib import Path
+import statistics
+import subprocess
+import sys
+
 
 def parse_arguments():
-    """Настройка интерфейса аргументов командной строки."""
-    parser = argparse.ArgumentParser(
-        description="Автоматизированный движок сбора и анализа бенчмарков SwanCore через Test Plan.",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter
-    )
-    parser.add_argument(
-        "-n", "--iterations",
-        type=int,
-        default=200,
-        help="Количество итераций прогона тестового набора для сбора чистой статистики."
-    )
-    return parser.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("-n", "--iterations", type=int, default=5)
+    parser.add_argument("-o", "--output", type=Path, default=Path("BENCHMARK_REPORT.md"))
+    parser.add_argument("--scratch-path", type=Path)
+    args = parser.parse_args()
+    if args.iterations < 1:
+        parser.error("--iterations must be greater than zero")
+    return args
 
-# Регулярные выражения для парсинга вывода
-LOG_PATTERNS = [
-    re.compile(r"([a-zA-Z0-9_<>\(\)]+):\s+.*Duration.*:\s+([0-9.]+)\s+seconds", re.IGNORECASE),
-    re.compile(r"([a-zA-Z0-9_<>\(\)]+)\s+Append\s+Duration:\s+([0-9.]+)\s+seconds", re.IGNORECASE),
-    re.compile(r"([a-zA-Z0-9_<>\(\)]+):\s+O\(1\)\s+Excision\s+Duration.*:\s+([0-9.]+)\s+seconds", re.IGNORECASE),
-    re.compile(r"([a-zA-Z0-9_<>\(\)]+):\s+Mixed\s+Contentions\s+Duration.*:\s+([0-9.]+)\s+seconds", re.IGNORECASE)
-]
 
-def выявить_категорию(line):
-    if "Append" in line: return "1. Однопоточное добавление (Sequential Write)"
-    elif "Concurrent Read" in line: return "2. Параллельное чтение (Concurrent Read)"
-    elif "Concurrent Write" in line: return "3. Параллельная запись (Concurrent Write)"
-    elif "Mixed Contentions" in line: return "4. Смешанная нагрузка (Mixed Read-Write)"
-    elif "Excision" in line: return "5. Точечное вырезание узлов (List Node Excision)"
-    return "Другое"
+def run_tests(command):
+    result = subprocess.run(command, capture_output=True, text=True)
+    output = result.stdout + result.stderr
+    if result.returncode:
+        print(output, file=sys.stderr)
+        raise SystemExit(result.returncode)
+
+    samples = {}
+    for line in output.splitlines():
+        if line.startswith("SWANLIST_BENCHMARK "):
+            _, workload, lock, duration = line.split()
+            samples[workload, lock] = float(duration)
+    if not samples:
+        raise SystemExit("The test run returned no SwanList benchmark measurements.")
+    return samples
+
 
 def main():
     args = parse_arguments()
-    
-    # Команда xcodebuild для запуска конкретного тест-плана нативно под macOS
-    xcodebuild_command = [
-        "xcodebuild", "test",
-        "-scheme", "SwanCore",
-        "-destination", "platform=macOS", # Запуск нативно под архитектуру Mac
-        "-testPlan", "SwanCorePerformance" # Явно указываем ваш перформанс тест-план
+    package = Path(__file__).resolve().parents[1]
+    command = [
+        "swift", "test", "--package-path", str(package),
+        "-c", "release", "--filter", "AllPerformanceTests",
     ]
-    
-    print(f"🚀 Запуск автоматического замера SwanCore (Итераций: {args.iterations})...")
-    print("📋 Используется тест-план: .swiftpm/SwanCorePerformance.xctestplan")
-    print("⚠️  Пожалуйста, закройте Xcode и оставьте компьютер в покое до окончания теста.")
-    
-    raw_data = defaultdict(lambda: defaultdict(list))
-    
-    # Предварительный холостой прогон (warm-up) для сборки артефактов
-    print("📦 Предварительная сборка пакета нативно под macOS...")
-    subprocess.run(xcodebuild_command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    
-    for iteration in range(1, args.iterations + 1):
-        sys.stdout.write(f"\rПрогресс выполнения: Итерация {iteration}/{args.iterations}")
-        sys.stdout.flush()
-        
-        # Запускаем xcodebuild и перехватываем вывод
-        result = subprocess.run(xcodebuild_command, capture_output=True, text=True)
-        
-        all_output = str(result.stdout) + "\n" + str(result.stderr)
-        for line in all_output.splitlines():
-            for pattern in LOG_PATTERNS:
-                match = pattern.search(line)
-                if match:
-                    lock_type = match.group(1).strip()
-                    lock_type = lock_type.replace("<()>", "").replace("<VoidVersionStage>", "")
-                    
-                    try:
-                        duration = float(match.group(2))
-                        category = выявить_категорию(line)
-                        if category != "Другое":
-                            raw_data[category][lock_type].append(duration)
-                    except ValueError:
-                        continue
+    if args.scratch_path:
+        command.extend(["--scratch-path", str(args.scratch_path.resolve())])
 
-    print("\n\n📊 Сбор данных завершен. Обработка статистической матрицы...")
-    
-    if not raw_data:
-        print("❌ Ошибка: Не удалось распарсить логи бенчмарков. Проверьте вывод команды в Терминале.")
-        return
+    print("Building the Release tests and running a warm-up.", flush=True)
+    warmup = run_tests(command)
+    measurements = defaultdict(list)
 
-    report = []
-    report.append(f"# Нативный профиль производительности SwanCore под macOS ({args.iterations} итераций)")
-    report.append("Данные собраны в монопольном режиме выполнения процессора на архитектуре хоста с использованием тест-плана.\n")
-    
-    for category in sorted(raw_data.keys()):
-        report.append(f"### {category}")
-        report.append("| Примитив синхронизации | Min | Max | Average | StdDev |")
-        report.append("| :--- | :--- | :--- | :--- | :--- |")
-        
-        # Сортировка: x[1] — это список таймингов, сортируем по их среднему значению
-        sorted_locks = sorted(raw_data[category].items(), key=lambda x: sum(x[1])/len(x[1]) if x[1] else 0)
-        
-        for lock_type, timings in sorted_locks:
-            if not timings: continue
-            
-            minimum = min(timings)
-            maximum = max(timings)
-            average = sum(timings) / len(timings)
-            
-            variance = sum((x - average) ** 2 for x in timings) / len(timings)
-            std_dev = math.sqrt(variance)
-            
-            report.append(f"| `{lock_type}` | {minimum:.6f}s | {maximum:.6f}s | **{average:.6f}s** | ±{std_dev:.6f}s |")
-        
-        report.append("")
-        
-    output_path = "BENCHMARK_REPORT.md"
-    with open(output_path, "w", encoding="utf-8") as f:
-        f.write("\n".join(report))
-        
-    print(f"🎉 Отчет успешно сформирован и сохранен в файл: {os.path.abspath(output_path)}")
-    print("\nВывод таблиц в консоль:\n")
-    print("\n".join(report))
+    for index in range(1, args.iterations + 1):
+        print(f"Sample {index}/{args.iterations}", flush=True)
+        sample = run_tests([*command, "--skip-build"])
+        if sample.keys() != warmup.keys():
+            raise SystemExit("A benchmark run returned a different set of measurements.")
+        for key, elapsed in sample.items():
+            measurements[key].append(elapsed)
+
+    report = [
+        "# SwanList benchmark results",
+        "",
+        f"Release build on macOS, with {args.iterations} measured runs after one warm-up.",
+        "",
+        "| Workload | Lock | Median | Min | Max |",
+        "| --- | --- | ---: | ---: | ---: |",
+    ]
+    for (workload, lock), timings in sorted(measurements.items()):
+        report.append(
+            f"| {workload} | `{lock}` | {statistics.median(timings):.6f} s | "
+            f"{min(timings):.6f} s | {max(timings):.6f} s |"
+        )
+
+    report.extend([
+        "",
+        "`concurrent-long-read-handlers` uses a synthetic wait inside each handler to measure "
+        "read-lock overlap. `concurrent-traversal` measures list scans without a delay.",
+    ])
+    text = "\n".join(report) + "\n"
+    args.output.write_text(text, encoding="utf-8")
+    print(text, end="")
+
 
 if __name__ == "__main__":
     main()

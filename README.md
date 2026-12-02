@@ -1,4 +1,14 @@
-# SwanCore List Container Specification
+# SwanList
+
+[![Swift 6 Concurrency](https://img.shields.io/badge/Swift_6-Concurrency_Ready-52B1F4.svg)](https://developer.apple.com/documentation/swift/adoptingswift6)
+[![SPM Compatible](https://img.shields.io/badge/Swift_Package_Manager-compatible-52B1F4.svg)](https://swift.org/package-manager/)
+![Platforms](https://img.shields.io/badge/platforms-macOS_%7C_iOS_%7C_tvOS_%7C_watchOS-lightgrey.svg)
+
+[![Русский](https://img.shields.io/badge/Language-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-52B1F4.svg)](README.ru.md)
+
+## Requirements
+
+Swift 6.0 or later. macOS 13, iOS 16, tvOS 16, or watchOS 9 or later. The package uses SwanCore for its locking protocols and implementations.
 
 ## Overview
 
@@ -33,7 +43,7 @@ The top-most vertex of the **L** represents the **Head** of the collection. It o
 
 ### 2. The Horizontal Axis: Tail (End of the Queue)
 The bottom-right vector of the **L** represents the **Tail** of the collection. It operates like a standard queue or service line where new data arrives at the rear end.
-* **`<+` / `++` (Add / Append)**: Data attaches horizontally to the right tail. Left-associativity allows continuous pipeline flow (`list <+ 10 <+ 20`).
+* **`<+` (Append)**: Data attaches horizontally to the right tail. Left-associativity allows continuous pipeline flow (`list <+ 10 <+ 20`).
 * **`list^` (Postfix Pop Tail)**: A horizontal "hook" that snaps and detaches the very last element from the tail.
 
 ### Precedence Rule Note
@@ -49,7 +59,7 @@ The `List` container implements thread safety and topology manipulation by combi
 
 ```text
               ┌──────────────────────────────────────┐
-              │           ListContainer              │
+              │           List                       │
               └──────────────────────────────────────┘
                   │              │               │
   ┌───────────────▼────────┐ ┌───▼───────────┐ ┌─▼──────────────────────┐
@@ -65,7 +75,7 @@ The `List` container implements thread safety and topology manipulation by combi
                      └───────────────────────┘
 ```
 
-* **`HasHead` / `HasTail` / `HasCount`**: Provide raw, unified layout hooks for referencing sequence borders (`Element?`) and tracking storage metrics (`UInt`) under strict reference semantics.
+* **`HasHead` / `HasTail` / `HasCount`**: Provide raw, unified layout hooks for referencing sequence borders (`Element?`) and tracking storage metrics (`Int`) under strict reference semantics.
 * **`ObjectContainer`**: Abstract memory model layout decoupling infrastructure wrappers from the payload tier. It allows `List` to hold strong, direct instances while seamlessly enabling weak delegate sweeps in `WeakList` implementations by setting `Element.T` to an implicit `Optional` wrapper.
 
 ---
@@ -125,19 +135,26 @@ Use `insert(_:before:)` or `insert(_:after:)` to insert a value beside an existi
 
 ---
 
+### Sorting
+
+`List` and `ForwardList` offer stable O(n log n) merge sort. Call `sort()` for ascending order on comparable values or supply a comparator with `sort(by:)`. Sorting reorders existing nodes and runs the comparator under the write lock.
+
 ## 3. Idiomatic Usage Profiles
 
 ### Continuous Pipeline Feeding (Queue Layout)
 Leverage left-associative data pipelines to feed data continuously into the collection's tail:
 
 ```swift
-let queue = List<String, OSAllocatedUnfairLock>()
+import os
+import SwanList
+
+let queue = List<String, OSAllocatedUnfairLock<Void>>()
 
 // Horizontal pipelining via <+ operator
 queue <+ "First Task" <+ "Second Task" <+ "Third Task"
 
-// Dequeue items sequentially using postfix pop hooks
-while let task: String = queue^ {
+// Dequeue from the head in FIFO order
+while let task: String = ^queue {
     print("Processing: \(task)")
 }
 ```
@@ -146,7 +163,10 @@ while let task: String = queue^ {
 Leverage right-associative vertical pipelines to stack entries on the collection's head:
 
 ```swift
-let stack = List<Int, AdaptiveSpinLock<LazyContention>>()
+import SwanCore
+import SwanList
+
+let stack = List<Int, VoidLock>()
 
 // Vertical stacking via +> operator
 100 +> 200 +> 300 +> stack
@@ -161,8 +181,28 @@ while let frame: Int = ^stack {
 When operational boundaries are dictated at runtime, utilize dynamic target mapping via the `ModifyTarget` axis matrix:
 
 ```swift
-func insert<T>(payload: T, into list: List<T, PosixRWLock>, at target: ModifyTarget) {
+import SwanCore
+import SwanList
+
+func insert<T: Sendable>(payload: T, into list: List<T, RWLock>, at target: ModifyTarget) {
     // Dynamically routes execution into pushFront or pushBack paths
     list.push(payload, target: target)
 }
 ```
+
+## Benchmarks
+
+Median elapsed time in milliseconds on arm64 macOS in a Release build. Each median uses three measured runs after one warm-up. A dash indicates a combination that was not measured.
+
+| Workload | `VoidLock` | `OSAllocatedUnfairLock` | `RWLock` |
+| --- | ---: | ---: | ---: |
+| Sequential append | 2.770 | 3.535 | 5.431 |
+| Concurrent append | — | 10.724 | 143.202 |
+| Concurrent traversal | 4.354 | 15.266 | 4.361 |
+| Concurrent traversal with slow handlers | — | 294.692 | 73.201 |
+| Mixed reads and writes | — | 4.151 | 2.130 |
+| Node removal | — | 1.935 | 2.891 |
+
+`RWLock` completed the concurrent scans in about 1/3.5 of the time taken by `OSAllocatedUnfairLock`, with no added delay. With a simulated 20 ms wait in each read handler, it completed in about a quarter of the time. `OSAllocatedUnfairLock` had the lower median for append workloads and node removal.
+
+Run `python3 Benchmark/benchmark.py -n 5` from the package root to repeat the Release measurements and generate a Markdown report.
