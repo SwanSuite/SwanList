@@ -101,13 +101,19 @@ public func remove(_ element: Element) {
 
 ### Traversal under a read lock
 
-The iterator acquires the read lock once, before reading the starting node. It keeps the lock while visiting nodes and calling the handler, then releases it on completion, early return, or error. With a synchronizing lock, writers using the same lock wait for the whole traversal. `VoidLock` provides no synchronization.
+By default, the iterator acquires the read lock once, before reading the starting node. It keeps the lock while visiting nodes and calling the handler, then releases it on completion, early return, or error. With a synchronizing lock, writers using the same lock wait for the whole traversal. `VoidLock` provides no synchronization.
 
 Keep handlers short. Avoid mutating nodes or calling APIs that lock the same list from inside a handler, because reentry can deadlock. For expensive work, collect the values you need during traversal and process them after the call returns.
 
 `compactMap(_:)` collects transformed values and skips `nil` results. Pass `.backward` before the transform to traverse a doubly linked list from the tail. `compactMap()` collects all values as-is. Transforms run under the read lock. The returned array holds the same references for reference-type values.
 
 `filtered(where:)` returns a new list of the same type with matching values in their original order. Its nodes are independent of the source list. The predicate runs under the source list's read lock. On `WeakList`, the predicate receives only live objects and the returned list holds them weakly.
+
+### Traversal with unlocked callbacks
+
+Use `list.forEach(strategy: .unlockedHandling)` or `list.first(.backward, strategy: .unlockedHandling, where: predicate)` to run a value callback outside the read lock. If the list is mutated during traversal, which values are visited and their order are unspecified. Use `compactMap()` to collect a fixed set of values before starting expensive work. This strategy skips expired weak payloads and leaves cleanup to the default traversal.
+
+`forwardIterator(strategy:handler:)` and `backwardIterator(strategy:handler:)` also accept the strategy when the direction is known at the call site.
 
 ---
 

@@ -20,6 +20,18 @@ public enum ListDirection {
     case backward
 }
 
+/// Controls when the value iterator holds the list's read lock.
+public enum ListIterationStrategy: Sendable {
+    /// Holds the read lock for the entire traversal, including callbacks.
+    case lockedHandling
+
+    /// Captures each payload and its successor under the read lock, then releases it before the callback.
+    ///
+    /// If the list is mutated during traversal, which values are visited and their order are unspecified.
+    /// Expired weak payloads are skipped without sweeping their nodes.
+    case unlockedHandling
+}
+
 // ==========================================
 // MARK: - List Metrics & Layout Hooks
 // ==========================================
