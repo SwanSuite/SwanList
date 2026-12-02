@@ -115,6 +115,12 @@ Use `list.forEach(strategy: .unlockedHandling)` or `list.first(.backward, strate
 
 `forwardIterator(strategy:handler:)` and `backwardIterator(strategy:handler:)` also accept the strategy when the direction is known at the call site.
 
+### Cursor
+
+`List` and `WeakList` have one cursor per list. Call `resetCursor()` to start at the head or `resetCursor(.backward)` to start at the tail. Read `cursorValue` to get its payload, and call `moveCursor()` or `moveCursor(.backward)` to move one node. Moving past an endpoint clears the cursor. Reset the cursor if a mutation removes its current node.
+
+`++` moves the cursor forward and `--` moves it backward. Prefix forms such as `++list` return the node after the move. Postfix forms such as `list++` return the node before the move.
+
 ---
 
 ## 3. Idiomatic Usage Profiles

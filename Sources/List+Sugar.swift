@@ -35,6 +35,16 @@ postfix operator ^
 /// Removes the head node or value.
 prefix operator ^
 
+/// Moves the cursor forward and returns the new node.
+prefix operator ++
+/// Moves the cursor forward and returns the previous node.
+postfix operator ++
+
+/// Moves the cursor backward and returns the new node.
+prefix operator --
+/// Moves the cursor backward and returns the previous node.
+postfix operator --
+
 /// The end of the list affected by a mutation.
 public enum ModifyTarget {
     /// Use the head of the list.

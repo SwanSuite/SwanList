@@ -96,7 +96,7 @@ open class AbstractList<Element: ListElementProtocol, Lock: RWLocking>: @uncheck
     /// The last node, or `nil` when the list is empty.
     public var tail: Element?
 
-    /// A node reference available for direct traversal.
+    /// The shared current node. Use the cursor methods to coordinate changes with the list's lock.
     public var cursor: Element?
 
     /// The stored node count.
