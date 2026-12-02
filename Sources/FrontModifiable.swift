@@ -1,0 +1,171 @@
+//
+//  FrontModifiable.swift
+//  SwanCore
+//
+//  Created by Stanislav Pletnev on 2026-08-08.
+//  Copyright © 2026 SwanSuite. Licensed under the MIT License.
+//
+
+import SwanCore
+
+// ==========================================
+// MARK: - FrontModifiable Composition
+// ==========================================
+
+/// A container that supports insertion and removal at the head.
+public typealias FrontModifiable = FrontAppendable & FrontRemovable
+
+// ==========================================
+// MARK: - FrontAppendable Specification
+// ==========================================
+
+/// A container that can insert nodes at the head.
+public protocol FrontAppendable: AnyObject, HasHead {
+    /// The node type accepted for insertion.
+    associatedtype Element
+
+    /// Inserts an unlinked node at the head and returns the container.
+    @discardableResult @inlinable @inline(__always)
+    func pushFront(_ element: Element) -> Self
+}
+
+public extension FrontAppendable {
+
+    /// Inserts an unlinked node at the head and returns the container.
+    @discardableResult @inlinable @inline(__always)
+    func push(_ object: Element) -> Self { pushFront(object) }
+
+    /// Prepends an unlinked node to the list on the right.
+    @discardableResult @inlinable @inline(__always)
+    static func +> (element: Element, list: Self) -> Self { list.pushFront(element) }
+
+    /// Prepends an unlinked node to the list on the right.
+    @discardableResult @inlinable @inline(__always)
+    static func += (element: Element, list: Self) -> Self { list.pushFront(element) }
+}
+
+public extension FrontAppendable where Element: ObjectContainer {
+
+    /// Wraps the value in a new head node and returns the container.
+    @discardableResult @inlinable @inline(__always)
+    func pushFront(_ object: Element.T) -> Self { pushFront(Element(object)) }
+
+    /// Wraps the value in a new head node and returns the container.
+    @discardableResult @inlinable @inline(__always)
+    func push(_ object: Element.T) -> Self { pushFront(object) }
+
+    /// Prepends a value to the list on the right.
+    @discardableResult @inlinable @inline(__always)
+    static func +> (object: Element.T, list: Self) -> Self { list.pushFront(object) }
+}
+
+public extension FrontAppendable where Self: HasRWLock & HasTail & HasCount {
+
+    /// Inserts an unlinked node at the head and returns the container.
+    @discardableResult @inlinable @inline(__always)
+    func pushFront(_ element: Element) -> Self {
+        lock.writeLock()
+        if tail == nil {
+            tail = element
+        }
+        element.next = head
+        head?.prev = element
+        head = element
+        count += 1
+        lock.unlock()
+        return self
+    }
+}
+
+public extension FrontAppendable where Self: HasRWLock & HasCount {
+
+    /// Inserts an unlinked node at the head and returns the container.
+    @discardableResult @inlinable @inline(__always)
+    func pushFront(_ element: Element) -> Self {
+        lock.writeLock()
+        element.next = head
+        head = element
+        count += 1
+        lock.unlock()
+        return self
+    }
+}
+
+public extension FrontAppendable where Self: HasCount {
+
+    /// Inserts an unlinked node at the head and returns the container.
+    @discardableResult @inlinable @inline(__always)
+    func pushFront(_ element: Element) -> Self {
+        element.next = head
+        head = element
+        count += 1
+        return self
+    }
+}
+
+public extension FrontAppendable {
+
+    /// Inserts an unlinked node at the head and returns the container.
+    @discardableResult @inlinable @inline(__always)
+    func pushFront(_ element: Element) -> Self {
+        element.next = head
+        head = element
+        return self
+    }
+}
+
+// ==========================================
+// MARK: - FrontRemovable Specification
+// ==========================================
+
+/// A container that can remove its head node.
+public protocol FrontRemovable: AnyObject, HasHead where Element: ForwardConnection {
+
+    /// Removes and returns the head node, or `nil` when the container is empty.
+    @discardableResult @inlinable @inline(__always)
+    func popFront() -> Element?
+}
+
+public extension FrontRemovable {
+
+    /// Removes and returns the head node, or `nil` when the container is empty.
+    @discardableResult @inlinable @inline(__always)
+    func pop() -> Element? { popFront() }
+
+    /// Removes and returns the head node, if any.
+    @discardableResult @inlinable @inline(__always)
+    static prefix func ^ (list: Self) -> Element? { list.popFront() }
+}
+
+public extension FrontRemovable where Element: ObjectContainer {
+
+    /// Removes the head node and returns its payload, if any.
+    @discardableResult @inlinable @inline(__always)
+    func popFront() -> Element.T? { popFront()?.object }
+
+    /// Removes the head node and returns its payload, if any.
+    @discardableResult @inlinable @inline(__always)
+    func pop() -> Element.T? { popFront() }
+
+    /// Removes the head node and returns its payload, if any.
+    @discardableResult @inlinable @inline(__always)
+    static prefix func ^ (list: Self) -> Element.T? { list.popFront() }
+}
+
+public extension FrontRemovable where Self: HasRWLock & HasTail & HasCount, Element: BidirectionalConnection {
+
+    /// Removes and returns the head node, or `nil` when the container is empty.
+    @discardableResult @inlinable @inline(__always)
+    func popFront() -> Element? {
+        lock.writeLock()
+        defer { lock.unlock() }
+        guard let element = head else { return nil }
+        head = element.next
+        if head == nil { tail = nil }
+        head?.prev = nil
+        element.next = nil
+        assert(count > 0)
+        count -= 1
+        return element
+    }
+}
