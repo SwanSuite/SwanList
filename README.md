@@ -121,6 +121,8 @@ Use `list.forEach(strategy: .unlockedHandling)` or `list.first(.backward, strate
 
 `++` moves the cursor forward and `--` moves it backward. Prefix forms such as `++list` return the node after the move. Postfix forms such as `list++` return the node before the move.
 
+Use `insert(_:before:)` or `insert(_:after:)` to insert a value beside an existing node. `insertBeforeCursor(_:)` and `insertAfterCursor(_:)` use the current cursor and leave it in place. The methods return the new node, or `nil` if the reference node is missing or belongs to another list. Membership is checked under the write lock and takes up to O(n).
+
 ---
 
 ## 3. Idiomatic Usage Profiles
