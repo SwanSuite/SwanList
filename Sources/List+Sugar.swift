@@ -18,7 +18,7 @@ precedencegroup TailAppendPrecedence {
     higherThan: AssignmentPrecedence
 }
 
-/// Appends a node or value to the right end of a list.
+/// Appends an element or value to the right end of a list.
 infix operator <+: TailAppendPrecedence
 
 /// Precedence for chained head insertions.
@@ -27,22 +27,22 @@ precedencegroup HeadPushPrecedence {
     higherThan: AssignmentPrecedence
 }
 
-/// Prepends a node or value to the list on its right.
+/// Prepends an element or value to the list on its right.
 infix operator +>: HeadPushPrecedence
 
-/// Removes the tail node or value.
+/// Removes the tail element or value.
 postfix operator ^
-/// Removes the head node or value.
+/// Removes the head element or value.
 prefix operator ^
 
-/// Moves the cursor forward and returns the new node.
+/// Moves the cursor forward and returns the new element.
 prefix operator ++
-/// Moves the cursor forward and returns the previous node.
+/// Moves the cursor forward and returns the previous element.
 postfix operator ++
 
-/// Moves the cursor backward and returns the new node.
+/// Moves the cursor backward and returns the new element.
 prefix operator --
-/// Moves the cursor backward and returns the previous node.
+/// Moves the cursor backward and returns the previous element.
 postfix operator --
 
 /// The end of the list affected by a mutation.
@@ -59,7 +59,7 @@ public enum ModifyTarget {
 
 public extension FrontAppendable where Self: BackAppendable {
 
-    /// Inserts an unlinked node at the requested end and returns the list.
+    /// Inserts an unlinked element at the requested end and returns the list.
     @discardableResult @inlinable @inline(__always)
     func push(_ element: Element, target: ModifyTarget = .front) -> Self {
         switch target {
@@ -71,7 +71,7 @@ public extension FrontAppendable where Self: BackAppendable {
 
 public extension FrontAppendable where Self: BackAppendable, Element: ObjectContainer {
 
-    /// Wraps a value in a new node and inserts it at the requested end.
+    /// Wraps a value in a new element and inserts it at the requested end.
     @discardableResult @inlinable @inline(__always)
     func push(_ object: Element.T, target: ModifyTarget = .front) -> Self {
         switch target {
@@ -83,7 +83,7 @@ public extension FrontAppendable where Self: BackAppendable, Element: ObjectCont
 
 public extension FrontRemovable where Self: BackRemovable {
 
-    /// Removes and returns the node at the requested end, if any.
+    /// Removes and returns the element at the requested end, if any.
     @discardableResult @inlinable @inline(__always)
     func pop(_ target: ModifyTarget = .front) -> Element? {
         switch target {
@@ -95,7 +95,7 @@ public extension FrontRemovable where Self: BackRemovable {
 
 public extension FrontRemovable where Self: BackRemovable, Element: ObjectContainer {
 
-    /// Removes the node at the requested end and returns its payload, if any.
+    /// Removes the element at the requested end and returns its payload, if any.
     @discardableResult @inlinable @inline(__always)
     func pop(_ target: ModifyTarget = .front) -> Element.T? {
         switch target {

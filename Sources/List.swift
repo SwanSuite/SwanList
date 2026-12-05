@@ -13,20 +13,20 @@ import SwanCore
 // MARK: - RetainList Layout
 // ==========================================
 
-/// A doubly linked node that stores its payload strongly.
+/// A doubly linked element that stores its payload strongly.
 public final class ListElement<I>: ListElementProtocol {
     /// The stored payload type.
     public typealias T = I
 
-    /// The value stored by this node.
+    /// The value stored by this element.
     public var object: T
 
-    /// The next node, or `nil` at the tail.
+    /// The next element, or `nil` at the tail.
     public var next: ListElement?
-    /// The previous node, or `nil` at the head.
+    /// The previous element, or `nil` at the head.
     public var prev: ListElement?
 
-    /// Creates an unlinked node with the supplied payload.
+    /// Creates an unlinked element with the supplied payload.
     required public init(_ object: T) {
         self.object = object
     }
@@ -34,7 +34,7 @@ public final class ListElement<I>: ListElementProtocol {
 
 /// A doubly linked list that stores values strongly.
 public final class List<Item: Sendable, Lock: RWLocking>: AbstractList<ListElement<Item>, Lock>, @unchecked Sendable {
-    /// The strongly retaining node type.
+    /// The strongly retaining element type.
     public typealias Element = ListElement<Item>
 }
 
@@ -46,11 +46,11 @@ extension List: FrontModifiable, BackModifiable, ListIterator {}
 
 /// A doubly linked list that holds its objects weakly.
 public final class WeakList<Item: AnyObject, Lock: RWLocking>: AbstractList<WeakListElement<Item>, Lock>, @unchecked Sendable {
-    /// The weakly retaining node type.
+    /// The weakly retaining element type.
     public typealias Element = WeakListElement<Item>
 }
 
-/// A doubly linked node that holds its payload weakly.
+/// A doubly linked element that holds its payload weakly.
 public final class WeakListElement<I: AnyObject & Sendable>: ListElementProtocol {
     /// The weak payload type. It becomes `nil` when the object is deallocated.
     public typealias T = Optional<I>
@@ -58,12 +58,12 @@ public final class WeakListElement<I: AnyObject & Sendable>: ListElementProtocol
     /// The referenced object, or `nil` after deallocation.
     public weak var object: T
 
-    /// The next node, or `nil` at the tail.
+    /// The next element, or `nil` at the tail.
     public var next: WeakListElement?
-    /// The previous node, or `nil` at the head.
+    /// The previous element, or `nil` at the head.
     public var prev: WeakListElement?
 
-    /// Creates an unlinked node with the supplied payload.
+    /// Creates an unlinked element with the supplied payload.
     required public init(_ object: T) {
         self.object = object
     }
@@ -71,7 +71,7 @@ public final class WeakListElement<I: AnyObject & Sendable>: ListElementProtocol
 
 extension WeakListElement: Emptiable {
 
-    /// Whether the node no longer has a live payload.
+    /// Whether the element no longer has a live payload.
     public var isEmpty: Bool { object == nil }
 }
 
@@ -90,16 +90,16 @@ open class AbstractList<Element: ListElementProtocol, Lock: RWLocking>: @uncheck
     /// Creates an empty list.
     public init() {}
 
-    /// The first node, or `nil` when the list is empty.
+    /// The first element, or `nil` when the list is empty.
     public var head: Element?
 
-    /// The last node, or `nil` when the list is empty.
+    /// The last element, or `nil` when the list is empty.
     public var tail: Element?
 
-    /// The shared current node. Use the cursor methods to coordinate changes with the list's lock.
+    /// The shared current element. Use the cursor methods to coordinate changes with the list's lock.
     public var cursor: Element?
 
-    /// The stored node count.
+    /// The stored element count.
     public var count: Int = 0
 
     /// The lock used by the list's built-in operations.

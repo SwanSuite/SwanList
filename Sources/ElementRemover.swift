@@ -9,19 +9,19 @@
 import Foundation
 import SwanCore
 
-/// A container that can unlink a node by reference.
+/// A container that can unlink an element by reference.
 public protocol ElementRemover: AnyObject, HasHead, HasTail where Element: BackwardConnection {
 
-    /// Unlinks a node that currently belongs to this container.
-    /// The caller must pass a node that is still linked to this container.
+    /// Unlinks an element that currently belongs to this container.
+    /// The caller must pass an element that is still linked to this container.
     @inlinable @inline(__always)
     func remove(_ element: Element)
 }
 
 public extension ElementRemover where Self: HasRWLock & HasCount {
 
-    /// Unlinks a node that currently belongs to this container.
-    /// The caller must pass a node that is still linked to this container.
+    /// Unlinks an element that currently belongs to this container.
+    /// The caller must pass an element that is still linked to this container.
     @inlinable @inline(__always)
     func remove(_ element: Element) {
         lock.writeLock()
@@ -30,8 +30,8 @@ public extension ElementRemover where Self: HasRWLock & HasCount {
         lock.unlock()
     }
 
-    /// Unlinks the specified nodes under one write lock.
-    /// The caller must pass distinct nodes that are still linked to this container.
+    /// Unlinks the specified elements under one write lock.
+    /// The caller must pass distinct elements that are still linked to this container.
     @inlinable @inline(__always)
     func remove(_ elements: [Element]) {
         lock.writeLock()
@@ -42,7 +42,7 @@ public extension ElementRemover where Self: HasRWLock & HasCount {
 }
 
 extension ElementRemover {
-    /// Unlinks a node already in the container. Call while holding the write lock.
+    /// Unlinks an element already in the container. Call while holding the write lock.
     @inlinable @inline(__always)
     func _remove(_ element: Element) {
         if let prev = element.prev {

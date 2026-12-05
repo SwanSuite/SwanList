@@ -9,7 +9,7 @@
 import SwanCore
 
 public extension List {
-    /// Stably reorders the existing nodes in O(n log n) time.
+    /// Stably reorders the existing elements in O(n log n) time.
     ///
     /// The comparator must define a strict weak ordering. It runs under the list's write lock.
     func sort(by areInIncreasingOrder: (Item, Item) -> Bool) {
@@ -36,7 +36,7 @@ public extension List where Item: Comparable {
 }
 
 public extension ForwardList {
-    /// Stably reorders the existing nodes in O(n log n) time.
+    /// Stably reorders the existing elements in O(n log n) time.
     ///
     /// The comparator must define a strict weak ordering. It runs under the list's write lock.
     func sort(by areInIncreasingOrder: (I, I) -> Bool) {

@@ -12,7 +12,7 @@ public extension List {
 
     /// Builds a new list with the matching values in their original order.
     ///
-    /// The predicate runs under the source list's read lock. The result has its own nodes
+    /// The predicate runs under the source list's read lock. The result has its own elements
     /// and preserves the same object references for reference-type values.
     func filtered(where predicate: (Item) throws -> Bool) rethrows -> Self {
         let result = Self.init()
@@ -28,7 +28,7 @@ public extension List {
 public extension WeakList where Item: Sendable {
     /// Builds a new weak list with the matching live objects in their original order.
     ///
-    /// The predicate runs under the source list's read lock. The result uses its own nodes
+    /// The predicate runs under the source list's read lock. The result uses its own elements
     /// and holds the objects weakly.
     func filtered(where predicate: (Item) throws -> Bool) rethrows -> Self {
         let result = Self.init()

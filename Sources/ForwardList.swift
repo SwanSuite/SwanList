@@ -8,18 +8,18 @@
 
 import SwanCore
 
-/// A singly linked node that stores its payload strongly.
+/// A singly linked element that stores its payload strongly.
 public final class ForwardListElement<I>: ForwardListElementProtocol {
     /// The stored payload type.
     public typealias T = I
 
-    /// The value stored by this node.
+    /// The value stored by this element.
     public var object: T
 
-    /// The next node, or `nil` at the end of the chain.
+    /// The next element, or `nil` at the end of the chain.
     public var next: ForwardListElement?
 
-    /// Creates an unlinked node with the supplied payload.
+    /// Creates an unlinked element with the supplied payload.
     required public init(_ object: T) {
         self.object = object
     }
@@ -29,16 +29,16 @@ public final class ForwardListElement<I>: ForwardListElementProtocol {
 ///
 /// Use its lock to coordinate direct access to the head and count with built-in operations.
 public final class ForwardList<I: Sendable, Lock: RWLocking>: HasRWLock, HasCount, FrontAppendable {
-    /// The singly linked node type.
+    /// The singly linked element type.
     public typealias Element = ForwardListElement<I>
 
     /// Creates an empty container.
     public init() {}
 
-    /// The first node, or `nil` when the container is empty.
+    /// The first element, or `nil` when the container is empty.
     public var head: ForwardListElement<I>?
 
-    /// The stored node count.
+    /// The stored element count.
     public var count: Int = 0
 
     /// The lock used by the list's built-in operations.
@@ -54,16 +54,16 @@ public final class ForwardList<I: Sendable, Lock: RWLocking>: HasRWLock, HasCoun
 
 extension ForwardList: ListIterator {}
 
-/// A singly linked node used by an unsynchronized buffer.
+/// A singly linked element used by an unsynchronized buffer.
 public final class UnsafeElement<T>: ForwardConnection {
 
-    /// The value stored by this node.
+    /// The value stored by this element.
     public var object: T
 
-    /// The next node, or `nil` at the end of the chain.
+    /// The next element, or `nil` at the end of the chain.
     public var next: UnsafeElement<T>?
 
-    /// Creates an unlinked node with the supplied payload.
+    /// Creates an unlinked element with the supplied payload.
     required public init(_ object: T) {
         self.object = object
     }
@@ -74,13 +74,13 @@ public final class UnsafeElement<T>: ForwardConnection {
 /// Keep the buffer confined to one context or synchronize access externally.
 public final class UnsafeBuffer<I>: FrontAppendable {
 
-    /// The buffer's singly linked node type.
+    /// The buffer's singly linked element type.
     public typealias Element = UnsafeElement<I>
 
     /// Creates an empty container.
     public init() {}
 
-    /// The first node, or `nil` when the container is empty.
+    /// The first element, or `nil` when the container is empty.
     public var head: Element?
 
     deinit {

@@ -20,46 +20,46 @@ public typealias BackModifiable = BackAppendable & BackRemovable
 // MARK: - BackAppendable Specification
 // ==========================================
 
-/// A container that can insert nodes at the tail.
+/// A container that can insert elements at the tail.
 public protocol BackAppendable: AnyObject, HasTail {
-    /// The node type accepted for insertion.
+    /// The element type accepted for insertion.
     associatedtype Element
 
-    /// Inserts an unlinked node at the tail and returns the container.
+    /// Inserts an unlinked element at the tail and returns the container.
     @discardableResult @inlinable @inline(__always)
     func pushBack(_ element: Element) -> Self
 }
 
 public extension BackAppendable {
 
-    /// Inserts an unlinked node at the tail and returns the container.
+    /// Inserts an unlinked element at the tail and returns the container.
     @discardableResult @inlinable @inline(__always)
     func pushTail(_ element: Element) -> Self { pushBack(element) }
 
-    /// Inserts an unlinked node at the tail and returns the container.
+    /// Inserts an unlinked element at the tail and returns the container.
     @discardableResult @inlinable @inline(__always)
     func add(_ element: Element) -> Self { pushBack(element) }
 
-    /// Inserts an unlinked node at the tail and returns the container.
+    /// Inserts an unlinked element at the tail and returns the container.
     @discardableResult @inlinable @inline(__always)
     func append(_ element: Element) -> Self { pushBack(element) }
 
-    /// Appends an unlinked node to the list on the left.
+    /// Appends an unlinked element to the list on the left.
     @discardableResult @inlinable @inline(__always)
     static func <+ (list: Self, element: Element) -> Self { list.pushBack(element) }
 
-    /// Appends an unlinked node to the list on the left.
+    /// Appends an unlinked element to the list on the left.
     @discardableResult @inlinable @inline(__always)
     static func += (list: Self, element: Element) -> Self { list.pushBack(element) }
 }
 
 public extension BackAppendable where Element: ObjectContainer {
 
-    /// Wraps the value in a new tail node and returns the container.
+    /// Wraps the value in a new tail element and returns the container.
     @discardableResult @inlinable @inline(__always)
     func pushBack(_ object: Element.T) -> Self { pushBack(Element(object)) }
 
-    /// Wraps the value in a new tail node and returns the container.
+    /// Wraps the value in a new tail element and returns the container.
     @discardableResult @inlinable @inline(__always)
     func pushTail(_ object: Element.T) -> Self { pushBack(object) }
 
@@ -74,7 +74,7 @@ public extension BackAppendable where Element: ObjectContainer {
 
 public extension BackAppendable where Self: HasRWLock & HasHead & HasCount {
 
-    /// Inserts an unlinked node at the tail and returns the container.
+    /// Inserts an unlinked element at the tail and returns the container.
     @discardableResult @inlinable @inline(__always)
     func pushBack(_ element: Element) -> Self {
         lock.writeLock()
@@ -92,7 +92,7 @@ public extension BackAppendable where Self: HasRWLock & HasHead & HasCount {
 
 public extension BackAppendable where Self: HasRWLock & HasCount {
 
-    /// Inserts an unlinked node at the tail and returns the container.
+    /// Inserts an unlinked element at the tail and returns the container.
     @discardableResult @inlinable @inline(__always)
     func pushBack(_ element: Element) -> Self {
         lock.writeLock()
@@ -106,7 +106,7 @@ public extension BackAppendable where Self: HasRWLock & HasCount {
 
 public extension BackAppendable where Self: HasCount {
 
-    /// Inserts an unlinked node at the tail and returns the container.
+    /// Inserts an unlinked element at the tail and returns the container.
     @discardableResult @inlinable @inline(__always)
     func pushBack(_ element: Element) -> Self {
         element.prev = tail
@@ -118,7 +118,7 @@ public extension BackAppendable where Self: HasCount {
 
 public extension BackAppendable {
 
-    /// Inserts an unlinked node at the tail and returns the container.
+    /// Inserts an unlinked element at the tail and returns the container.
     @discardableResult @inlinable @inline(__always)
     func pushBack(_ element: Element) -> Self {
         element.prev = tail
@@ -131,43 +131,43 @@ public extension BackAppendable {
 // MARK: - BackRemovable Specification
 // ==========================================
 
-/// A container that can remove its tail node.
+/// A container that can remove its tail element.
 public protocol BackRemovable: AnyObject, HasTail where Element: ForwardConnection {
 
-    /// Removes and returns the tail node, or `nil` when the container is empty.
+    /// Removes and returns the tail element, or `nil` when the container is empty.
     @discardableResult @inlinable @inline(__always)
     func popBack() -> Element?
 }
 
 public extension BackRemovable {
 
-    /// Removes and returns the tail node, or `nil` when the container is empty.
+    /// Removes and returns the tail element, or `nil` when the container is empty.
     @discardableResult @inlinable @inline(__always)
     func popTail() -> Element? { popBack() }
 
-    /// Removes and returns the tail node, if any.
+    /// Removes and returns the tail element, if any.
     @discardableResult @inlinable @inline(__always)
     static postfix func ^ (list: Self) -> Element? { list.popBack() }
 }
 
 public extension BackRemovable where Element: ObjectContainer {
 
-    /// Removes the tail node and returns its payload, if any.
+    /// Removes the tail element and returns its payload, if any.
     @discardableResult @inlinable @inline(__always)
     func popBack() -> Element.T? { popBack()?.object }
 
-    /// Removes the tail node and returns its payload, if any.
+    /// Removes the tail element and returns its payload, if any.
     @discardableResult @inlinable @inline(__always)
     func popTail() -> Element.T? { popBack() }
 
-    /// Removes the tail node and returns its payload, if any.
+    /// Removes the tail element and returns its payload, if any.
     @discardableResult @inlinable @inline(__always)
     static postfix func ^ (list: Self) -> Element.T? { list.popBack() }
 }
 
 public extension BackRemovable where Self: HasRWLock & HasHead & HasCount, Element: BidirectionalConnection {
 
-    /// Removes and returns the tail node, or `nil` when the container is empty.
+    /// Removes and returns the tail element, or `nil` when the container is empty.
     @discardableResult @inlinable @inline(__always)
     func popBack() -> Element? {
         lock.writeLock()

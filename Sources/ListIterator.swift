@@ -23,7 +23,7 @@ public protocol ListIterator: ListElementIterator where Element: ObjectContainer
         interruptHandler: (Element.T) throws -> Bool
     ) rethrows -> Element.T?
 
-    /// Visits every payload by following the specified links from the starting node.
+    /// Visits every payload by following the specified links from the starting element.
     @inlinable @inline(__always)
     func forEach(
         start: KeyPath<Self, Element?>,
@@ -46,7 +46,7 @@ public extension ListIterator {
         })?.object
     }
 
-    /// Visits every payload by following the specified links from the starting node.
+    /// Visits every payload by following the specified links from the starting element.
     @inlinable @inline(__always)
     func forEach(
         start: KeyPath<Self, Element?>,
@@ -73,7 +73,7 @@ public extension ListIterator where Self: HasRWLock {
         })?.object
     }
 
-    /// Visits every payload by following the specified links from the starting node.
+    /// Visits every payload by following the specified links from the starting element.
     @inlinable @inline(__always)
     func forEach(
         start: KeyPath<Self, Element?>,

@@ -8,29 +8,29 @@
 import SwanCore
 
 public extension AbstractList {
-    /// Inserts a new node before the given node.
-    /// Returns `nil` if the reference node does not belong to this list.
+    /// Inserts a new element before the given element.
+    /// Returns `nil` if the reference element does not belong to this list.
     @discardableResult @inlinable @inline(__always)
     func insert(_ object: Element.T, before anchor: Element) -> Element? {
         insert(object, adjacentTo: { anchor }, target: .front)
     }
 
-    /// Inserts a new node after the given node.
-    /// Returns `nil` if the reference node does not belong to this list.
+    /// Inserts a new element after the given element.
+    /// Returns `nil` if the reference element does not belong to this list.
     @discardableResult @inlinable @inline(__always)
     func insert(_ object: Element.T, after anchor: Element) -> Element? {
         insert(object, adjacentTo: { anchor }, target: .back)
     }
 
-    /// Inserts a new node before the cursor without moving it.
-    /// Returns `nil` if the cursor is unset or its node has been removed.
+    /// Inserts a new element before the cursor without moving it.
+    /// Returns `nil` if the cursor is unset or its element has been removed.
     @discardableResult @inlinable @inline(__always)
     func insertBeforeCursor(_ object: Element.T) -> Element? {
         insert(object, adjacentTo: { cursor }, target: .front)
     }
 
-    /// Inserts a new node after the cursor without moving it.
-    /// Returns `nil` if the cursor is unset or its node has been removed.
+    /// Inserts a new element after the cursor without moving it.
+    /// Returns `nil` if the cursor is unset or its element has been removed.
     @discardableResult @inlinable @inline(__always)
     func insertAfterCursor(_ object: Element.T) -> Element? {
         insert(object, adjacentTo: { cursor }, target: .back)

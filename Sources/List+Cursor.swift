@@ -9,7 +9,7 @@ import SwanCore
 
 public extension AbstractList {
     /// Moves the cursor to the head for forward traversal or the tail for backward traversal.
-    /// Returns the new current node, or `nil` if the list is empty.
+    /// Returns the new current element, or `nil` if the list is empty.
     @discardableResult @inlinable @inline(__always)
     func resetCursor(_ direction: ListDirection = .forward) -> Element? {
         lock.writeLock()
@@ -22,34 +22,34 @@ public extension AbstractList {
         return cursor
     }
 
-    /// Moves the cursor one node in the selected direction and returns the new current node.
+    /// Moves the cursor one element in the selected direction and returns the new current element.
     ///
     /// Moving past an endpoint clears the cursor. Call `resetCursor(_:)` to start another traversal.
-    /// If a mutation removes the current node, reset the cursor before continuing.
+    /// If a mutation removes the current element, reset the cursor before continuing.
     @discardableResult @inlinable @inline(__always)
     func moveCursor(_ direction: ListDirection = .forward) -> Element? {
         moveCursor(direction, returningPrevious: false)
     }
 
-    /// Moves forward and returns the new cursor node.
+    /// Moves forward and returns the new cursor element.
     @discardableResult @inlinable @inline(__always)
     static prefix func ++ (list: AbstractList<Element, Lock>) -> Element? {
         list.moveCursor(.forward)
     }
 
-    /// Moves forward and returns the node the cursor held before the move.
+    /// Moves forward and returns the element the cursor held before the move.
     @discardableResult @inlinable @inline(__always)
     static postfix func ++ (list: AbstractList<Element, Lock>) -> Element? {
         list.moveCursor(.forward, returningPrevious: true)
     }
 
-    /// Moves backward and returns the new cursor node.
+    /// Moves backward and returns the new cursor element.
     @discardableResult @inlinable @inline(__always)
     static prefix func -- (list: AbstractList<Element, Lock>) -> Element? {
         list.moveCursor(.backward)
     }
 
-    /// Moves backward and returns the node the cursor held before the move.
+    /// Moves backward and returns the element the cursor held before the move.
     @discardableResult @inlinable @inline(__always)
     static postfix func -- (list: AbstractList<Element, Lock>) -> Element? {
         list.moveCursor(.backward, returningPrevious: true)

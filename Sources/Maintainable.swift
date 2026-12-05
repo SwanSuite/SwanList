@@ -8,21 +8,21 @@
 
 import SwanCore
 
-/// Supports collecting nodes that need cleanup during traversal.
+/// Supports collecting elements that need cleanup during traversal.
 public protocol Maintainable {
-    /// The node type inspected during traversal.
+    /// The element type inspected during traversal.
     associatedtype Element: ListElementProtocol
 
-    /// Inspects a node during traversal and returns whether to pass it to the handler.
-    /// Use the buffer to queue nodes for cleanup.
+    /// Inspects an element during traversal and returns whether to pass it to the handler.
+    /// Use the buffer to queue elements for cleanup.
     @inlinable @inline(__always)
     func maintainance(element: Element, buffer: UnsafeBuffer<Element>) -> Bool
 }
 
 public extension Maintainable where Element: Emptiable {
 
-    /// Inspects a node during traversal and returns whether to pass it to the handler.
-    /// Use the buffer to queue nodes for cleanup.
+    /// Inspects an element during traversal and returns whether to pass it to the handler.
+    /// Use the buffer to queue elements for cleanup.
     @inlinable @inline(__always)
     func maintainance(element: Element, buffer: UnsafeBuffer<Element>) -> Bool {
         if element.isEmpty {
@@ -34,8 +34,8 @@ public extension Maintainable where Element: Emptiable {
 }
 
 public extension Maintainable where Self: HasRWLock & ElementRemover {
-    /// Unlinks the buffered nodes under the write lock.
-    /// Nodes already removed by another operation are skipped.
+    /// Unlinks the buffered elements under the write lock.
+    /// Elements already removed by another operation are skipped.
     func cleanup(buffer: UnsafeBuffer<Element>) {
         var pending: Set<ObjectIdentifier> = []
         var buffered = buffer.head

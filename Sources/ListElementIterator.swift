@@ -9,15 +9,15 @@
 import Foundation
 import SwanCore
 
-/// Traverses the list's nodes.
+/// Traverses the list's elements.
 ///
 /// The built-in iterators hold the read lock throughout traversal, including during callbacks.
-/// Keep callbacks short and avoid mutating nodes or calling APIs that lock the same list.
+/// Keep callbacks short and avoid mutating elements or calling APIs that lock the same list.
 public protocol ListElementIterator {
-    /// The node type visited by the iterator.
+    /// The element type visited by the iterator.
     associatedtype Element
 
-    /// Follows the specified links and returns the first node whose handler returns `true`.
+    /// Follows the specified links and returns the first element whose handler returns `true`.
     @discardableResult @inlinable @inline(__always)
     func forEachElement(
         start: KeyPath<Self, Element?>,
@@ -28,7 +28,7 @@ public protocol ListElementIterator {
 
 public extension ListElementIterator {
 
-    /// Visits every node by following the specified links from the starting node.
+    /// Visits every element by following the specified links from the starting element.
     @inlinable @inline(__always)
     func forEachElement(
         start: KeyPath<Self, Element?>,
@@ -46,7 +46,7 @@ public extension ListElementIterator {
 
 public extension ListElementIterator where Self: HasRWLock {
 
-    /// Follows the specified links and returns the first node whose handler returns `true`.
+    /// Follows the specified links and returns the first element whose handler returns `true`.
     @discardableResult @inlinable @inline(__always)
     func forEachElement(
         start: KeyPath<Self, Element?>,
@@ -70,7 +70,7 @@ public extension ListElementIterator where Self: HasRWLock {
 
 public extension ListElementIterator where Self: Sendable & HasRWLock & ElementRemover & Maintainable, Element: Emptiable {
 
-    /// Follows the specified links and returns the first node whose handler returns `true`.
+    /// Follows the specified links and returns the first element whose handler returns `true`.
     @discardableResult @inlinable @inline(__always)
     func forEachElement(
         start: KeyPath<Self, Element?>,
@@ -108,13 +108,13 @@ public extension ListElementIterator where Self: Sendable & HasRWLock & ElementR
 
 public extension ListElementIterator where Self: HasHead {
 
-    /// Visits nodes from the head and returns the first whose handler returns `true`.
+    /// Visits elements from the head and returns the first whose handler returns `true`.
     @discardableResult @inlinable @inline(__always)
     func forwardElementIterator(interruptHandler: (Element) throws -> Bool) rethrows -> Element? {
         try forEachElement(start: \.head, next: \.next, interruptHandler: interruptHandler)
     }
 
-    /// Visits each node from the head toward the tail.
+    /// Visits each element from the head toward the tail.
     @inlinable @inline(__always)
     func forwardElementIterator(handler: (Element) throws -> Void) rethrows {
         try forEachElement(start: \.head, next: \.next, handler: handler)
@@ -123,13 +123,13 @@ public extension ListElementIterator where Self: HasHead {
 
 public extension ListElementIterator where Self: HasTail, Element: BackwardConnection {
 
-    /// Visits nodes from the tail and returns the first whose handler returns `true`.
+    /// Visits elements from the tail and returns the first whose handler returns `true`.
     @discardableResult @inlinable @inline(__always)
     func backwardElementIterator(interruptHandler: (Element) throws -> Bool) rethrows -> Element? {
         try forEachElement(start: \.tail, next: \.prev, interruptHandler: interruptHandler)
     }
 
-    /// Visits each node from the tail toward the head.
+    /// Visits each element from the tail toward the head.
     @inlinable @inline(__always)
     func backwardElementIterator(handler: (Element) throws -> Void) rethrows {
         try forEachElement(start: \.tail, next: \.prev, handler: handler)
@@ -140,7 +140,7 @@ public extension ListElementIterator where Self: HasTail, Element: BackwardConne
 
 public extension ListElementIterator where Self: HasHead & HasTail, Element: BackwardConnection {
 
-    /// Visits every node in the selected direction. Defaults to forward order.
+    /// Visits every element in the selected direction. Defaults to forward order.
     @inlinable @inline(__always)
     func forEachElement(_ direction: ListDirection = .forward, handler: (Element) throws -> Void) rethrows {
         switch direction {
@@ -149,7 +149,7 @@ public extension ListElementIterator where Self: HasHead & HasTail, Element: Bac
         }
     }
 
-    /// Returns the first node that matches the predicate in the selected direction.
+    /// Returns the first element that matches the predicate in the selected direction.
     @inlinable @inline(__always)
     func firstElement(_ direction: ListDirection = .forward, where predicate: (Element) throws -> Bool) rethrows -> Element? {
         switch direction {
