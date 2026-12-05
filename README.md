@@ -134,7 +134,7 @@ Use `list.forEach(strategy: .unlockedHandling)` or `list.first(.backward, strate
 
 `++` moves the cursor forward and `--` moves it backward. Prefix forms such as `++list` return the element after the move. Postfix forms such as `list++` return the element before the move.
 
-Use `insert(_:before:)` or `insert(_:after:)` to insert a value beside an existing element. `insertBeforeCursor(_:)` and `insertAfterCursor(_:)` use the current cursor and leave it in place. Pass a reference element that is currently linked to this list. The insertion updates links directly in O(1). Cursor-based insertion returns `nil` when the cursor is unset.
+Use `insert(_:before:)` or `insert(_:after:)` to insert a value beside an existing element. `insertBeforeCursor(_:)` and `insertAfterCursor(_:)` use the current cursor and leave it in place. By default, insertion checks membership in O(n) and returns `nil` for an absent reference element. Pass `strategy: .assumingMembership` to update links in O(1) when the reference element is already linked to the list. Cursor-based insertion returns `nil` when the cursor is unset.
 
 ---
 

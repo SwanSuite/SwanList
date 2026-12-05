@@ -7,43 +7,83 @@
 
 import SwanCore
 
+/// Controls whether insertion checks that the reference element belongs to the list.
+public enum ListInsertionStrategy: Sendable {
+    /// Checks membership under the write lock in O(n).
+    case checked
+
+    /// Updates links in O(1). The reference element must already belong to this list.
+    case assumingMembership
+}
+
 public extension AbstractList {
-    /// Inserts a new element before the given element.
-    /// The caller must pass an element that is currently linked to this list.
+    /// Inserts before the given element, or returns nil if it does not belong to this list.
     @discardableResult @inlinable @inline(__always)
     func insert(_ object: Element.T, before anchor: Element) -> Element? {
-        insert(object, adjacentTo: { anchor }, target: .front)
+        insert(object, before: anchor, strategy: .checked)
     }
 
-    /// Inserts a new element after the given element.
-    /// The caller must pass an element that is currently linked to this list.
+    /// Inserts before the given element using the selected membership strategy.
+    @discardableResult @inlinable @inline(__always)
+    func insert(_ object: Element.T, before anchor: Element, strategy: ListInsertionStrategy) -> Element? {
+        insert(object, adjacentTo: { anchor }, target: .front, strategy: strategy)
+    }
+
+    /// Inserts after the given element, or returns nil if it does not belong to this list.
     @discardableResult @inlinable @inline(__always)
     func insert(_ object: Element.T, after anchor: Element) -> Element? {
-        insert(object, adjacentTo: { anchor }, target: .back)
+        insert(object, after: anchor, strategy: .checked)
     }
 
-    /// Inserts a new element before the cursor without moving it.
-    /// Returns `nil` if the cursor is unset.
+    /// Inserts after the given element using the selected membership strategy.
+    @discardableResult @inlinable @inline(__always)
+    func insert(_ object: Element.T, after anchor: Element, strategy: ListInsertionStrategy) -> Element? {
+        insert(object, adjacentTo: { anchor }, target: .back, strategy: strategy)
+    }
+
+    /// Inserts before the cursor, or returns nil if its element is absent from the list.
     @discardableResult @inlinable @inline(__always)
     func insertBeforeCursor(_ object: Element.T) -> Element? {
-        insert(object, adjacentTo: { cursor }, target: .front)
+        insertBeforeCursor(object, strategy: .checked)
     }
 
-    /// Inserts a new element after the cursor without moving it.
-    /// Returns `nil` if the cursor is unset.
+    /// Inserts before the cursor using the selected strategy. Returns nil for an unset cursor.
+    @discardableResult @inlinable @inline(__always)
+    func insertBeforeCursor(_ object: Element.T, strategy: ListInsertionStrategy) -> Element? {
+        insert(object, adjacentTo: { cursor }, target: .front, strategy: strategy)
+    }
+
+    /// Inserts after the cursor, or returns nil if its element is absent from the list.
     @discardableResult @inlinable @inline(__always)
     func insertAfterCursor(_ object: Element.T) -> Element? {
-        insert(object, adjacentTo: { cursor }, target: .back)
+        insertAfterCursor(object, strategy: .checked)
+    }
+
+    /// Inserts after the cursor using the selected strategy. Returns nil for an unset cursor.
+    @discardableResult @inlinable @inline(__always)
+    func insertAfterCursor(_ object: Element.T, strategy: ListInsertionStrategy) -> Element? {
+        insert(object, adjacentTo: { cursor }, target: .back, strategy: strategy)
     }
 }
 
 extension AbstractList {
     @usableFromInline @inline(__always)
-    func insert(_ object: Element.T, adjacentTo reference: () -> Element?, target: ModifyTarget) -> Element? {
+    func insert(
+        _ object: Element.T, adjacentTo reference: () -> Element?,
+        target: ModifyTarget, strategy: ListInsertionStrategy
+    ) -> Element? {
         lock.writeLock()
         defer { lock.unlock() }
 
         guard let anchor = reference() else { return nil }
+        if case .checked = strategy {
+            var current = head
+            while let element = current, element !== anchor {
+                current = element.next
+            }
+            guard current != nil else { return nil }
+        }
+
         let element = Element(object)
         switch target {
         case .front:

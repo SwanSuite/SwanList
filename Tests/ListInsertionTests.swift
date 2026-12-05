@@ -10,16 +10,16 @@ import SwanList
 import Testing
 
 struct ListInsertionTests {
-    @Test
-    func insertionKeepsEndpointsAndLinksInBothDirections() throws {
+    @Test(arguments: [ListInsertionStrategy.checked, .assumingMembership])
+    func insertionKeepsEndpointsAndLinksInBothDirections(strategy: ListInsertionStrategy) throws {
         let list = List<Int, RWLock>()
         list.pushBack(2).pushBack(4)
         let two = try #require(list.head)
         let four = try #require(list.tail)
 
-        let one = try #require(list.insert(1, before: two))
-        let three = try #require(list.insert(3, after: two))
-        let five = try #require(list.insert(5, after: four))
+        let one = try #require(list.insert(1, before: two, strategy: strategy))
+        let three = try #require(list.insert(3, after: two, strategy: strategy))
+        let five = try #require(list.insert(5, after: four, strategy: strategy))
 
         #expect(list.compactMap() == [1, 2, 3, 4, 5])
         #expect(list.compactMap(.backward) == [5, 4, 3, 2, 1])
@@ -32,14 +32,14 @@ struct ListInsertionTests {
         #expect(three.next === four)
     }
 
-    @Test
-    func insertionAroundCursorDoesNotMoveIt() throws {
+    @Test(arguments: [ListInsertionStrategy.checked, .assumingMembership])
+    func insertionAroundCursorDoesNotMoveIt(strategy: ListInsertionStrategy) throws {
         let list = List<Int, RWLock>()
         list.pushBack(2)
         let anchor = try #require(list.resetCursor())
 
-        let before = try #require(list.insertBeforeCursor(1))
-        let after = try #require(list.insertAfterCursor(3))
+        let before = try #require(list.insertBeforeCursor(1, strategy: strategy))
+        let after = try #require(list.insertAfterCursor(3, strategy: strategy))
 
         #expect(list.cursor === anchor)
         #expect(list.cursorValue == 2)
@@ -64,6 +64,28 @@ struct ListInsertionTests {
         #expect(list.compactMap() == [2])
         #expect(list.count == 1)
         #expect(list.head === list.tail)
+    }
+
+    @Test
+    func defaultInsertionRejectsForeignAndDetachedElements() throws {
+        let list = List<Int, RWLock>()
+        let other = List<Int, RWLock>()
+        list.pushBack(1).pushBack(2)
+        other.pushBack(3)
+        let foreign = try #require(other.head)
+        let removed = try #require(list.head)
+        list.remove(removed)
+
+        let insertBefore: (Int, ListElement<Int>) -> ListElement<Int>? = list.insert(_:before:)
+        #expect(insertBefore(9, foreign) == nil)
+        #expect(list.insert(9, after: removed) == nil)
+
+        list.cursor = foreign
+        #expect(list.insertBeforeCursor(9) == nil)
+        #expect(list.insertAfterCursor(9) == nil)
+        #expect(list.compactMap() == [2])
+        #expect(list.count == 1)
+        #expect(other.compactMap() == [3])
     }
 
     @Test
