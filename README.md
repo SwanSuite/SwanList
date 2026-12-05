@@ -1,8 +1,9 @@
 # SwanList
 
-[![Swift 6 Concurrency](https://img.shields.io/badge/Swift_6-Concurrency_Ready-52B1F4.svg)](https://developer.apple.com/documentation/swift/adoptingswift6)
-[![SPM Compatible](https://img.shields.io/badge/Swift_Package_Manager-compatible-52B1F4.svg)](https://swift.org/package-manager/)
+[![Swift 6](https://img.shields.io/badge/Swift-6-52B1F4.svg)](https://www.swift.org/)
+[![Swift Package Manager](https://img.shields.io/badge/Swift_Package_Manager-compatible-52B1F4.svg)](https://www.swift.org/documentation/package-manager/)
 ![Platforms](https://img.shields.io/badge/platforms-macOS_%7C_iOS_%7C_tvOS_%7C_watchOS-lightgrey.svg)
+[![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 [![Русский](https://img.shields.io/badge/Language-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-52B1F4.svg)](README.ru.md)
 
@@ -52,7 +53,7 @@ If you combine both hooks on a single list without parentheses (e.g., `^list^`),
 
 ---
 
-## 1. Architectural Architecture Breakdown
+## 1. List architecture
 
 ### Protocol Composition Blueprint
 The `List` container implements thread safety and topology manipulation by combining lightweight, discrete structural components:
@@ -76,7 +77,7 @@ The `List` container implements thread safety and topology manipulation by combi
 ```
 
 * **`HasHead` / `HasTail` / `HasCount`**: Provide raw, unified layout hooks for referencing sequence borders (`Element?`) and tracking storage metrics (`Int`) under strict reference semantics.
-* **`ObjectContainer`**: Abstract memory model layout decoupling infrastructure wrappers from the payload tier. It allows `List` to hold strong, direct instances while seamlessly enabling weak delegate sweeps in `WeakList` implementations by setting `Element.T` to an implicit `Optional` wrapper.
+* **`ObjectContainer`**: Provides access to the payload. `ListElement` stores its value directly, while `WeakListElement` holds its object weakly and exposes an optional value.
 
 ---
 
@@ -96,14 +97,16 @@ count += 1
 lock.unlock()
 ```
 
-### O(1) Intermediate Node Deletion (`ElementRemover`)
-Arbitrary node excision completely bypasses linear traversal scans. When an explicit reference to a `ListElement` is captured, the `remove(_:)` routine isolates the segment, stitches adjacent neighbors together under an exclusive writer lock path, and decrements the internal tracking metric counter without touching other sequence nodes.
+### O(1) Intermediate Element Deletion (`ElementRemover`)
+Arbitrary element excision completely bypasses linear traversal scans. When an explicit reference to a `ListElement` is captured, the `remove(_:)` routine isolates the segment, stitches adjacent neighbors together under an exclusive writer lock path, and decrements the internal tracking metric counter without touching other sequence elements.
 
 ```swift
 public func remove(_ element: Element) {
     lock.writeLock()
     if let prev = element.prev { prev.next = element.next } else { head = element.next }
     if let next = element.next { next.prev = element.prev } else { tail = element.prev }
+    element.next = nil
+    element.prev = nil
     count -= 1
     lock.unlock()
 }
@@ -111,13 +114,13 @@ public func remove(_ element: Element) {
 
 ### Traversal under a read lock
 
-By default, the iterator acquires the read lock once, before reading the starting node. It keeps the lock while visiting nodes and calling the handler, then releases it on completion, early return, or error. With a synchronizing lock, writers using the same lock wait for the whole traversal. `VoidLock` provides no synchronization.
+By default, the iterator acquires the read lock once, before reading the starting element. It keeps the lock while visiting elements and calling the handler, then releases it on completion, early return, or error. With a synchronizing lock, writers using the same lock wait for the whole traversal. `VoidLock` provides no synchronization.
 
-Keep handlers short. Avoid mutating nodes or calling APIs that lock the same list from inside a handler, because reentry can deadlock. For expensive work, collect the values you need during traversal and process them after the call returns.
+Keep handlers short. Avoid mutating elements or calling APIs that lock the same list from inside a handler, because reentry can deadlock. For expensive work, collect the values you need during traversal and process them after the call returns.
 
 `compactMap(_:)` collects transformed values and skips `nil` results. Pass `.backward` before the transform to traverse a doubly linked list from the tail. `compactMap()` collects all values as-is. Transforms run under the read lock. The returned array holds the same references for reference-type values.
 
-`filtered(where:)` returns a new list of the same type with matching values in their original order. Its nodes are independent of the source list. The predicate runs under the source list's read lock. On `WeakList`, the predicate receives only live objects and the returned list holds them weakly.
+`filtered(where:)` returns a new list of the same type with matching values in their original order. Its elements are independent of the source list. The predicate runs under the source list's read lock. On `WeakList`, the predicate receives only live objects and the returned list holds them weakly.
 
 ### Traversal with unlocked callbacks
 
@@ -127,17 +130,17 @@ Use `list.forEach(strategy: .unlockedHandling)` or `list.first(.backward, strate
 
 ### Cursor
 
-`List` and `WeakList` have one cursor per list. Call `resetCursor()` to start at the head or `resetCursor(.backward)` to start at the tail. Read `cursorValue` to get its payload, and call `moveCursor()` or `moveCursor(.backward)` to move one node. Moving past an endpoint clears the cursor. Reset the cursor if a mutation removes its current node.
+`List` and `WeakList` have one cursor per list. Call `resetCursor()` to start at the head or `resetCursor(.backward)` to start at the tail. Read `cursorValue` to get its payload, and call `moveCursor()` or `moveCursor(.backward)` to move one element. Moving past an endpoint or removing the current element clears the cursor.
 
-`++` moves the cursor forward and `--` moves it backward. Prefix forms such as `++list` return the node after the move. Postfix forms such as `list++` return the node before the move.
+`++` moves the cursor forward and `--` moves it backward. Prefix forms such as `++list` return the element after the move. Postfix forms such as `list++` return the element before the move.
 
-Use `insert(_:before:)` or `insert(_:after:)` to insert a value beside an existing node. `insertBeforeCursor(_:)` and `insertAfterCursor(_:)` use the current cursor and leave it in place. The methods return the new node, or `nil` if the reference node is missing or belongs to another list. Membership is checked under the write lock and takes up to O(n).
+Use `insert(_:before:)` or `insert(_:after:)` to insert a value beside an existing element. `insertBeforeCursor(_:)` and `insertAfterCursor(_:)` use the current cursor and leave it in place. Pass a reference element that is currently linked to this list. The insertion updates links directly in O(1). Cursor-based insertion returns `nil` when the cursor is unset.
 
 ---
 
 ### Sorting
 
-`List` and `ForwardList` offer stable O(n log n) merge sort. Call `sort()` for ascending order on comparable values or supply a comparator with `sort(by:)`. Sorting reorders existing nodes and runs the comparator under the write lock.
+`List` and `ForwardList` offer stable O(n log n) merge sort. Call `sort()` for ascending order on comparable values or supply a comparator with `sort(by:)`. Sorting reorders existing elements and runs the comparator under the write lock.
 
 ## 3. Idiomatic Usage Profiles
 
@@ -201,8 +204,8 @@ Median elapsed time in milliseconds on arm64 macOS in a Release build. Each medi
 | Concurrent traversal | 4.354 | 15.266 | 4.361 |
 | Concurrent traversal with slow handlers | — | 294.692 | 73.201 |
 | Mixed reads and writes | — | 4.151 | 2.130 |
-| Node removal | — | 1.935 | 2.891 |
+| Element removal | — | 1.935 | 2.891 |
 
-`RWLock` completed the concurrent scans in about 1/3.5 of the time taken by `OSAllocatedUnfairLock`, with no added delay. With a simulated 20 ms wait in each read handler, it completed in about a quarter of the time. `OSAllocatedUnfairLock` had the lower median for append workloads and node removal.
+`RWLock` completed the concurrent scans in about 1/3.5 of the time taken by `OSAllocatedUnfairLock`, with no added delay. With a simulated 20 ms wait in each read handler, it completed in about a quarter of the time. `OSAllocatedUnfairLock` had the lower median for append workloads and element removal.
 
 Run `python3 Benchmark/benchmark.py -n 5` from the package root to repeat the Release measurements and generate a Markdown report.
