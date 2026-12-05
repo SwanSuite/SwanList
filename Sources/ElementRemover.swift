@@ -10,7 +10,7 @@ import Foundation
 import SwanCore
 
 /// A container that can unlink an element by reference.
-public protocol ElementRemover: AnyObject, HasHead, HasTail where Element: BackwardConnection {
+public protocol ElementRemover: HasHead, HasTail, ListRemovalHooks where Element: BackwardConnection {
 
     /// Unlinks an element that currently belongs to this container.
     /// The caller must pass an element that is still linked to this container.
@@ -45,6 +45,7 @@ extension ElementRemover {
     /// Unlinks an element already in the container. Call while holding the write lock.
     @inlinable @inline(__always)
     func _remove(_ element: Element) {
+        listWillRemove(element)
         if let prev = element.prev {
             prev.next = element.next
         } else {

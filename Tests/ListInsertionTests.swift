@@ -51,29 +51,39 @@ struct ListInsertionTests {
     }
 
     @Test
-    func invalidReferencesLeaveTheListUnchanged() throws {
+    func cursorInsertionRequiresACurrentElement() throws {
         let list = List<Int, RWLock>()
-        let other = List<Int, RWLock>()
-        other.pushBack(7).pushBack(8)
-        let foreign = try #require(other.head)
-
         #expect(list.insertAfterCursor(9) == nil)
-        list.pushBack(1).pushBack(2)
-        #expect(list.insert(9, after: foreign) == nil)
 
+        list.pushBack(1).pushBack(2)
         let removed = try #require(list.resetCursor())
         list.remove(removed)
-        #expect(list.insert(9, before: removed) == nil)
+        #expect(list.cursor == nil)
         #expect(list.insertBeforeCursor(9) == nil)
 
         #expect(list.compactMap() == [2])
         #expect(list.count == 1)
         #expect(list.head === list.tail)
-        #expect(other.compactMap() == [7, 8])
     }
 
     @Test
-    func weakListInsertionUsesAWeakNode() throws {
+    func poppingTheCurrentElementClearsTheCursor() {
+        let list = List<Int, RWLock>()
+        list.pushBack(1).pushBack(2)
+        list.resetCursor(.backward)
+        let last: Int? = list.popBack()
+        #expect(last == 2)
+        #expect(list.insertAfterCursor(9) == nil)
+
+        list.resetCursor()
+        let first: Int? = list.popFront()
+        #expect(first == 1)
+        #expect(list.insertBeforeCursor(9) == nil)
+        #expect(list.count == 0)
+    }
+
+    @Test
+    func weakListInsertionUsesAWeakElement() throws {
         let list = WeakList<Value, RWLock>()
         let anchor = Value()
         var object: Value? = Value()

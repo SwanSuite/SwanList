@@ -63,7 +63,7 @@ struct ListCursorTests {
     }
 
     @Test
-    func resetAfterRemovingTheCurrentNodeUsesTheNewEndpoint() {
+    func resetAfterRemovingTheCurrentElementUsesTheNewEndpoint() {
         let list = List<Int, RWLock>()
         #expect(list.resetCursor() == nil)
         #expect(list.resetCursor(.backward) == nil)

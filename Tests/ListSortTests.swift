@@ -11,12 +11,12 @@ import Testing
 
 struct ListSortTests {
     @Test
-    func sortKeepsEqualKeysStableAndRelinksTheOriginalNodes() {
+    func sortKeepsEqualKeysStableAndRelinksTheOriginalElements() {
         let list = List<Entry, RWLock>()
         let original = [Entry(2, 0), Entry(1, 1), Entry(2, 2), Entry(0, 3), Entry(1, 4)]
             .map { ListElement($0) }
-        for node in original {
-            list.pushBack(node)
+        for element in original {
+            list.pushBack(element)
         }
 
         list.sort { $0.key < $1.key }
@@ -36,29 +36,29 @@ struct ListSortTests {
     }
 
     @Test
-    func emptyAndSingleNodeListsCanBeSorted() {
+    func emptyAndSingleElementListsCanBeSorted() {
         let list = List<Int, RWLock>()
         list.sort()
         #expect(list.head == nil)
         #expect(list.tail == nil)
         #expect(list.count == 0)
 
-        let node = ListElement(42)
-        list.pushBack(node)
+        let element = ListElement(42)
+        list.pushBack(element)
         list.sort()
-        #expect(list.head === node)
-        #expect(list.tail === node)
+        #expect(list.head === element)
+        #expect(list.tail === element)
         #expect(list.count == 1)
-        #expect(node.next == nil)
-        #expect(node.prev == nil)
+        #expect(element.next == nil)
+        #expect(element.prev == nil)
     }
 
     @Test
-    func forwardListSortsInEitherOrderAndKeepsItsNodes() {
+    func forwardListSortsInEitherOrderAndKeepsItsElements() {
         let list = ForwardList<Int, RWLock>()
         let original = [3, 1, 4, 1, 2].map { ForwardListElement($0) }
-        for node in original.reversed() {
-            list.pushFront(node)
+        for element in original.reversed() {
+            list.pushFront(element)
         }
 
         list.sort()

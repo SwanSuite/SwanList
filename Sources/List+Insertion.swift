@@ -9,28 +9,28 @@ import SwanCore
 
 public extension AbstractList {
     /// Inserts a new element before the given element.
-    /// Returns `nil` if the reference element does not belong to this list.
+    /// The caller must pass an element that is currently linked to this list.
     @discardableResult @inlinable @inline(__always)
     func insert(_ object: Element.T, before anchor: Element) -> Element? {
         insert(object, adjacentTo: { anchor }, target: .front)
     }
 
     /// Inserts a new element after the given element.
-    /// Returns `nil` if the reference element does not belong to this list.
+    /// The caller must pass an element that is currently linked to this list.
     @discardableResult @inlinable @inline(__always)
     func insert(_ object: Element.T, after anchor: Element) -> Element? {
         insert(object, adjacentTo: { anchor }, target: .back)
     }
 
     /// Inserts a new element before the cursor without moving it.
-    /// Returns `nil` if the cursor is unset or its element has been removed.
+    /// Returns `nil` if the cursor is unset.
     @discardableResult @inlinable @inline(__always)
     func insertBeforeCursor(_ object: Element.T) -> Element? {
         insert(object, adjacentTo: { cursor }, target: .front)
     }
 
     /// Inserts a new element after the cursor without moving it.
-    /// Returns `nil` if the cursor is unset or its element has been removed.
+    /// Returns `nil` if the cursor is unset.
     @discardableResult @inlinable @inline(__always)
     func insertAfterCursor(_ object: Element.T) -> Element? {
         insert(object, adjacentTo: { cursor }, target: .back)
@@ -44,12 +44,6 @@ extension AbstractList {
         defer { lock.unlock() }
 
         guard let anchor = reference() else { return nil }
-        var current = head
-        while let node = current, node !== anchor {
-            current = node.next
-        }
-        guard current != nil else { return nil }
-
         let element = Element(object)
         switch target {
         case .front:
@@ -71,6 +65,7 @@ extension AbstractList {
             tail = element
         }
         count += 1
+        listDidInsert(element)
         return element
     }
 }

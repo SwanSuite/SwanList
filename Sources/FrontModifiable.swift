@@ -20,7 +20,7 @@ public typealias FrontModifiable = FrontAppendable & FrontRemovable
 // ==========================================
 
 /// A container that can insert elements at the head.
-public protocol FrontAppendable: AnyObject, HasHead {
+public protocol FrontAppendable: HasHead, ListInsertionHooks {
     /// The element type accepted for insertion.
     associatedtype Element
 
@@ -72,6 +72,7 @@ public extension FrontAppendable where Self: HasRWLock & HasTail & HasCount {
         head?.prev = element
         head = element
         count += 1
+        listDidInsert(element)
         lock.unlock()
         return self
     }
@@ -86,6 +87,7 @@ public extension FrontAppendable where Self: HasRWLock & HasCount {
         element.next = head
         head = element
         count += 1
+        listDidInsert(element)
         lock.unlock()
         return self
     }
@@ -99,6 +101,7 @@ public extension FrontAppendable where Self: HasCount {
         element.next = head
         head = element
         count += 1
+        listDidInsert(element)
         return self
     }
 }
@@ -110,6 +113,7 @@ public extension FrontAppendable {
     func pushFront(_ element: Element) -> Self {
         element.next = head
         head = element
+        listDidInsert(element)
         return self
     }
 }
@@ -119,7 +123,7 @@ public extension FrontAppendable {
 // ==========================================
 
 /// A container that can remove its head element.
-public protocol FrontRemovable: AnyObject, HasHead where Element: ForwardConnection {
+public protocol FrontRemovable: HasHead, ListRemovalHooks where Element: ForwardConnection {
 
     /// Removes and returns the head element, or `nil` when the container is empty.
     @discardableResult @inlinable @inline(__always)
@@ -160,6 +164,7 @@ public extension FrontRemovable where Self: HasRWLock & HasTail & HasCount, Elem
         lock.writeLock()
         defer { lock.unlock() }
         guard let element = head else { return nil }
+        listWillRemove(element)
         head = element.next
         if head == nil { tail = nil }
         head?.prev = nil

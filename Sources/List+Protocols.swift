@@ -60,6 +60,30 @@ public protocol HasCount: AnyObject {
     var count: Int { get set }
 }
 
+/// Receives the element after a list insertion has updated its links and count.
+public protocol ListInsertionHooks: AnyObject {
+    associatedtype Element
+
+    /// Called while the write lock is held when the operation uses one.
+    func listDidInsert(_ element: Element)
+}
+
+public extension ListInsertionHooks {
+    func listDidInsert(_ element: Element) {}
+}
+
+/// Receives the element before a list removal changes its links.
+public protocol ListRemovalHooks: AnyObject {
+    associatedtype Element
+
+    /// Called while the write lock is held when the operation uses one.
+    func listWillRemove(_ element: Element)
+}
+
+public extension ListRemovalHooks {
+    func listWillRemove(_ element: Element) {}
+}
+
 // ==========================================
 // MARK: - Core Elements Specification
 // ==========================================

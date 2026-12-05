@@ -11,7 +11,7 @@ import Testing
 
 struct ListFilteredTests {
     @Test
-    func filtersInOrderWithIndependentNodes() {
+    func filtersInOrderWithIndependentElements() {
         let list = List<Int, RWLock>()
         for item in 1...4 {
             list.pushBack(item)

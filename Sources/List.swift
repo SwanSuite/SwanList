@@ -81,11 +81,19 @@ extension WeakList: FrontModifiable, BackModifiable, ListIterator, Maintainable 
 // MARK: - AbstractList Base
 // ==========================================
 
+/// Receives element updates synchronously under the list's write lock.
+@_spi(ListObservation)
+public protocol ListMutationObserver<Element>: AnyObject, Sendable {
+    associatedtype Element: ListElementProtocol
+    func didInsert(_ element: Element)
+    func willRemove(_ element: Element)
+}
+
 /// Base storage for a doubly linked list.
 ///
 /// Direct access to links, endpoints, and the count bypasses the list's locking operations.
 /// Use the list's lock to coordinate direct access with concurrent operations.
-open class AbstractList<Element: ListElementProtocol, Lock: RWLocking>: @unchecked Sendable, ElementRemover, HasRWLock, HasCount {
+open class AbstractList<Element: ListElementProtocol, Lock: RWLocking>: @unchecked Sendable, ElementRemover, ListInsertionHooks, HasRWLock, HasCount {
     
     /// Creates an empty list.
     public init() {}
@@ -104,6 +112,55 @@ open class AbstractList<Element: ListElementProtocol, Lock: RWLocking>: @uncheck
 
     /// The lock used by the list's built-in operations.
     public let lock = Lock()
+
+    private var observers: WeakList<any AnyObject & Sendable, VoidLock>?
+
+    /// Registers an observer and reports existing elements as insertions under the write lock.
+    @_spi(ListObservation)
+    public final func attachObserver(_ observer: any ListMutationObserver<Element>) {
+        lock.writeLock()
+        defer { lock.unlock() }
+
+        let observers = self.observers ?? WeakList()
+        guard observers.firstElement(where: { $0.object === observer }) == nil else { return }
+        observers.pushBack(observer)
+        self.observers = observers
+
+        var element = head
+        while let current = element {
+            observer.didInsert(current)
+            element = current.next
+        }
+    }
+
+    public final func listDidInsert(_ element: Element) {
+        observers?.forwardIterator(handler: { object in
+            (object as? any ListMutationObserver<Element>)?.didInsert(element)
+        })
+    }
+
+    public final func listWillRemove(_ element: Element) {
+        if cursor === element {
+            cursor = nil
+        }
+        notifyWillRemove(element)
+    }
+
+    private func notifyWillRemove(_ element: Element) {
+        observers?.forwardIterator(handler: { object in
+            (object as? any ListMutationObserver<Element>)?.willRemove(element)
+        })
+    }
+
+    /// Changes a linked element's value, notifying observers before and after the edit.
+    /// The caller must pass an element that belongs to this list and must not reenter it.
+    public final func modifyValue(of element: Element, _ body: (inout Element.T) throws -> Void) rethrows {
+        lock.writeLock()
+        defer { lock.unlock() }
+        notifyWillRemove(element)
+        defer { listDidInsert(element) }
+        try body(&element.object)
+    }
 
     deinit {
         cursor = head

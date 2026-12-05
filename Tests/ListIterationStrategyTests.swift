@@ -11,7 +11,7 @@ import Testing
 
 struct ListIterationStrategyTests {
     @Test
-    func unlockedHandlingAllowsRemovingTheCurrentNodeAndContinues() throws {
+    func unlockedHandlingAllowsRemovingTheCurrentElementAndContinues() throws {
         let list = List<Int, RWLock>()
         list.pushBack(1).pushBack(2).pushBack(3)
         let head = try #require(list.head)

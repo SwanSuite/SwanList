@@ -76,7 +76,7 @@ struct ListMutationTests {
         }
     }
 
-    @Test("Verify count invariant and node connections under sequential operations")
+    @Test("Verify count invariant and element connections under sequential operations")
     func testSequentialMetricsAndConnections() async throws {
         let list = List<Int, VoidLock>()
 
@@ -130,7 +130,7 @@ struct ListMutationTests {
         #expect(list.tail == nil)
     }
 
-    @Test("Validate internal node unlinking inside intermediate positions via ElementRemover")
+    @Test("Validate internal element unlinking inside intermediate positions via ElementRemover")
     func testIntermediateElementRemoval() async throws {
         let list = List<Int, VoidLock>()
         list.pushBack(100)

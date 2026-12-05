@@ -46,7 +46,7 @@ struct AllPerformanceTests {
     }
 
     @Test
-    func nodeRemoval() {
+    func elementRemoval() {
         benchmarkRemoval(OSAllocatedUnfairLock<Void>.self)
         benchmarkRemoval(RWLock.self)
     }
@@ -138,21 +138,21 @@ struct AllPerformanceTests {
     private func benchmarkRemoval<Lock: RWLocking>(_ lock: Lock.Type) {
         let count = 100_000
         let list = List<Int, Lock>()
-        var nodes: [ListElement<Int>] = []
+        var elements: [ListElement<Int>] = []
         for value in 0..<count {
-            let node = ListElement(value)
-            list.pushBack(node)
+            let element = ListElement(value)
+            list.pushBack(element)
             if value.isMultiple(of: 2) {
-                nodes.append(node)
+                elements.append(element)
             }
         }
 
-        measure("node-removal", lock: lock) {
-            for node in nodes {
-                list.remove(node)
+        measure("element-removal", lock: lock) {
+            for element in elements {
+                list.remove(element)
             }
         }
-        #expect(list.count == count - nodes.count)
+        #expect(list.count == count - elements.count)
         #expect(list.compactMap().allSatisfy { !$0.isMultiple(of: 2) })
     }
 

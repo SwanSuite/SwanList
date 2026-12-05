@@ -54,10 +54,10 @@ public extension ForwardList where I: Comparable {
     }
 }
 
-private func mergeSort<Node: ForwardConnection & ObjectContainer>(
-    _ head: Node?,
-    by areInIncreasingOrder: (Node.T, Node.T) -> Bool
-) -> Node? {
+private func mergeSort<Element: ForwardConnection & ObjectContainer>(
+    _ head: Element?,
+    by areInIncreasingOrder: (Element.T, Element.T) -> Bool
+) -> Element? {
     guard let head, head.next != nil else { return head }
 
     var middle = head
@@ -74,24 +74,24 @@ private func mergeSort<Node: ForwardConnection & ObjectContainer>(
     return merge(left, right, by: areInIncreasingOrder)
 }
 
-private func merge<Node: ForwardConnection & ObjectContainer>(
-    _ leftHead: Node?,
-    _ rightHead: Node?,
-    by areInIncreasingOrder: (Node.T, Node.T) -> Bool
-) -> Node? {
+private func merge<Element: ForwardConnection & ObjectContainer>(
+    _ leftHead: Element?,
+    _ rightHead: Element?,
+    by areInIncreasingOrder: (Element.T, Element.T) -> Bool
+) -> Element? {
     var left = leftHead
     var right = rightHead
-    var head: Node?
-    var tail: Node?
+    var head: Element?
+    var tail: Element?
 
-    while let leftNode = left, let rightNode = right {
-        let current: Node
-        if areInIncreasingOrder(rightNode.object, leftNode.object) {
-            current = rightNode
-            right = rightNode.next
+    while let leftElement = left, let rightElement = right {
+        let current: Element
+        if areInIncreasingOrder(rightElement.object, leftElement.object) {
+            current = rightElement
+            right = rightElement.next
         } else {
-            current = leftNode
-            left = leftNode.next
+            current = leftElement
+            left = leftElement.next
         }
 
         if let tail {

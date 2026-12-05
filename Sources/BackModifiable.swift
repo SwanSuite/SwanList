@@ -21,7 +21,7 @@ public typealias BackModifiable = BackAppendable & BackRemovable
 // ==========================================
 
 /// A container that can insert elements at the tail.
-public protocol BackAppendable: AnyObject, HasTail {
+public protocol BackAppendable: HasTail, ListInsertionHooks {
     /// The element type accepted for insertion.
     associatedtype Element
 
@@ -85,6 +85,7 @@ public extension BackAppendable where Self: HasRWLock & HasHead & HasCount {
         tail?.next = element
         tail = element
         count += 1
+        listDidInsert(element)
         lock.unlock()
         return self
     }
@@ -99,6 +100,7 @@ public extension BackAppendable where Self: HasRWLock & HasCount {
         element.prev = tail
         tail = element
         count += 1
+        listDidInsert(element)
         lock.unlock()
         return self
     }
@@ -112,6 +114,7 @@ public extension BackAppendable where Self: HasCount {
         element.prev = tail
         tail = element
         count += 1
+        listDidInsert(element)
         return self
     }
 }
@@ -123,6 +126,7 @@ public extension BackAppendable {
     func pushBack(_ element: Element) -> Self {
         element.prev = tail
         tail = element
+        listDidInsert(element)
         return self
     }
 }
@@ -132,7 +136,7 @@ public extension BackAppendable {
 // ==========================================
 
 /// A container that can remove its tail element.
-public protocol BackRemovable: AnyObject, HasTail where Element: ForwardConnection {
+public protocol BackRemovable: HasTail, ListRemovalHooks where Element: ForwardConnection {
 
     /// Removes and returns the tail element, or `nil` when the container is empty.
     @discardableResult @inlinable @inline(__always)
@@ -173,6 +177,7 @@ public extension BackRemovable where Self: HasRWLock & HasHead & HasCount, Eleme
         lock.writeLock()
         defer { lock.unlock() }
         guard let element = tail else { return nil }
+        listWillRemove(element)
         tail = element.prev
         if tail == nil { head = nil }
         tail?.next = nil

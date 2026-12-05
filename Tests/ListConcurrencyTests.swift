@@ -13,7 +13,7 @@ import Testing
 
 struct ListConcurrencyTests {
     @Test
-    func concurrentPopsReturnTheOnlyNodeOnce() async {
+    func concurrentPopsReturnTheOnlyElementOnce() async {
         let list = List<Int, GatedRWLock>()
         list.pushBack(42)
         list.lock.gateWrites()
@@ -32,7 +32,7 @@ struct ListConcurrencyTests {
     }
 
     @Test
-    func overlappingWeakTraversalsCleanAnExpiredNodeOnce() async {
+    func overlappingWeakTraversalsCleanAnExpiredElementOnce() async {
         let list = WeakList<Value, GatedRWLock>()
         let head = Value(1)
         var expired: Value? = Value(2)
@@ -74,11 +74,11 @@ struct ListConcurrencyTests {
         #expect(canWrite(list.lock))
 
         values.removeAll()
-        let node = list.firstElement(.backward) { node in
-            values.append(node.object)
-            return node.object == 2
+        let element = list.firstElement(.backward) { element in
+            values.append(element.object)
+            return element.object == 2
         }
-        #expect(node === list.head?.next)
+        #expect(element === list.head?.next)
         #expect(values == [3, 2])
         #expect(canWrite(list.lock))
     }
@@ -143,9 +143,9 @@ struct ListConcurrencyTests {
         #expect(snapshots.allSatisfy { final.starts(with: $0) })
         #expect(list.head?.prev == nil)
         #expect(list.tail?.next == nil)
-        list.forwardElementIterator(handler: { node in
-            if let next = node.next {
-                #expect(next.prev === node)
+        list.forwardElementIterator(handler: { element in
+            if let next = element.next {
+                #expect(next.prev === element)
             }
         })
     }

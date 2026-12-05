@@ -25,7 +25,7 @@ public extension AbstractList {
     /// Moves the cursor one element in the selected direction and returns the new current element.
     ///
     /// Moving past an endpoint clears the cursor. Call `resetCursor(_:)` to start another traversal.
-    /// If a mutation removes the current element, reset the cursor before continuing.
+    /// Removing the current element also clears the cursor.
     @discardableResult @inlinable @inline(__always)
     func moveCursor(_ direction: ListDirection = .forward) -> Element? {
         moveCursor(direction, returningPrevious: false)
