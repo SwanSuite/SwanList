@@ -180,7 +180,58 @@ struct ListConcurrencyTests {
         withExtendedLifetime(second) {}
     }
 
+    @Test
+    func observerReceivesSeparateInsertionRemovalAndUpdateEvents() throws {
+        let list = List<Int, RWLock>()
+        let observer = MutationObserver()
+        list.pushBack(1)
+        list.attachObserver(observer)
+        list.pushBack(2)
+        let first = try #require(list.head)
+        list.modifyValue(of: first) { $0 = 3 }
+        _ = list.popFront() as ListElement<Int>?
+
+        #expect(observer.events.withLock { $0 } == [
+            .inserted(1), .inserted(2), .willUpdate(1), .didUpdate(3), .willRemove(3)
+        ])
+    }
+
+    private final class MutationObserver: ListMutationObserver {
+        typealias Element = ListElement<Int>
+
+        enum Event: Equatable, Sendable {
+            case inserted(Int)
+            case willRemove(Int)
+            case willUpdate(Int)
+            case didUpdate(Int)
+        }
+
+        let events = OSAllocatedUnfairLock(initialState: [Event]())
+
+        func listDidInsert(_ element: Element) {
+            record(.inserted(element.object))
+        }
+
+        func listWillRemove(_ element: Element) {
+            record(.willRemove(element.object))
+        }
+
+        func listWillUpdate(_ element: Element) {
+            record(.willUpdate(element.object))
+        }
+
+        func listDidUpdate(_ element: Element) {
+            record(.didUpdate(element.object))
+        }
+
+        private func record(_ event: Event) {
+            events.withLock { $0.append(event) }
+        }
+    }
+
     private final class InsertionObserver: ListMutationObserver, Hashable {
+        typealias Element = ListElement<Int>
+
         private let id: Int
         private let onInsert: @Sendable (Int) -> Void
 
@@ -189,8 +240,7 @@ struct ListConcurrencyTests {
             self.onInsert = onInsert
         }
 
-        func didInsert(_ element: ListElement<Int>) { onInsert(element.object) }
-        func willRemove(_ element: ListElement<Int>) {}
+        func listDidInsert(_ element: ListElement<Int>) { onInsert(element.object) }
 
         static func == (lhs: InsertionObserver, rhs: InsertionObserver) -> Bool { lhs.id == rhs.id }
         func hash(into hasher: inout Hasher) { hasher.combine(id) }
