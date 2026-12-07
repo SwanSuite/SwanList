@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import os
 import SwanCore
 
 // ==========================================
@@ -81,7 +82,8 @@ extension WeakList: FrontModifiable, BackModifiable, ListIterator, Maintainable 
 // MARK: - AbstractList Base
 // ==========================================
 
-/// Receives element updates synchronously under the list's write lock.
+/// Receives element updates synchronously under the list's lock.
+/// Initial insertions are reported under the read lock, and mutations under the write lock.
 ///
 /// Keep callbacks short and avoid calling back into the list or editing elements.
 public protocol ListMutationObserver<Element>: AnyObject, Sendable {
@@ -118,20 +120,22 @@ open class AbstractList<Element: ListElementProtocol, Lock: RWLocking>: @uncheck
     /// The lock used by the list's built-in operations.
     public let lock = Lock()
 
-    private var observers: WeakList<any AnyObject & Sendable, VoidLock>?
+    // Only Sendable observers enter the set, and all access stays under this lock.
+    private let observers = OSAllocatedUnfairLock(
+        uncheckedState: WeakSet<AnyObject>()
+    )
 
-    /// Registers an observer and reports existing elements as insertions under the write lock.
+    /// Registers an observer and reports existing elements as insertions under the read lock.
     ///
-    /// The list holds the observer weakly. Keep a strong reference for as long
-    /// as you need notifications. Attaching the same live observer again has no effect.
+    /// The list holds the observer weakly. Keep a strong reference for as long as you need
+    /// notifications. Attaching an equal live observer has no effect. Hashable observers use value
+    /// equality. Other observers use object identity. Keep hashing and equality stable
+    /// while an observer is registered.
     public final func attachObserver(_ observer: any ListMutationObserver<Element>) {
-        lock.writeLock()
+        lock.readLock()
         defer { lock.unlock() }
 
-        let observers = self.observers ?? WeakList()
-        guard observers.firstElement(where: { $0.object === observer }) == nil else { return }
-        observers.pushBack(observer)
-        self.observers = observers
+        guard observers.withLockUnchecked({ $0.insert(observer).inserted }) else { return }
 
         var element = head
         while let current = element {
@@ -140,10 +144,17 @@ open class AbstractList<Element: ListElementProtocol, Lock: RWLocking>: @uncheck
         }
     }
 
+    private func observerSnapshot() -> [any ListMutationObserver<Element>] {
+        observers.withLockUnchecked { storage in
+            storage.removeDeallocated()
+            return storage.compactMap { $0 as? any ListMutationObserver<Element> }
+        }
+    }
+
     public final func listDidInsert(_ element: Element) {
-        observers?.forwardIterator(handler: { object in
-            (object as? any ListMutationObserver<Element>)?.didInsert(element)
-        })
+        for observer in observerSnapshot() {
+            observer.didInsert(element)
+        }
     }
 
     public final func listWillRemove(_ element: Element) {
@@ -154,9 +165,9 @@ open class AbstractList<Element: ListElementProtocol, Lock: RWLocking>: @uncheck
     }
 
     private func notifyWillRemove(_ element: Element) {
-        observers?.forwardIterator(handler: { object in
-            (object as? any ListMutationObserver<Element>)?.willRemove(element)
-        })
+        for observer in observerSnapshot() {
+            observer.willRemove(element)
+        }
     }
 
     /// Changes a linked element's value, notifying observers before and after the edit.

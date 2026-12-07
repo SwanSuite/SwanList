@@ -140,7 +140,7 @@ Use `insert(_:before:)` or `insert(_:after:)` to insert a value beside an existi
 
 ### Observing changes
 
-Implement `ListMutationObserver` and register it with `attachObserver(_:)`. The list holds observers weakly and reports existing elements as insertions during registration. A value change through `modifyValue(of:_:)` sends `willRemove` before the edit and `didInsert` afterward. Keep callbacks short and avoid calling list methods or editing elements from them. They run under the list's write lock.
+Implement `ListMutationObserver` and register it with `attachObserver(_:)`. The list holds observers weakly and reports existing elements as insertions during registration. A value change through `modifyValue(of:_:)` sends `willRemove` before the edit and `didInsert` afterward. Keep callbacks short and avoid calling list methods or editing elements from them. Initial notifications run under the list's read lock. Mutation notifications run under its write lock.
 
 ### Sorting
 

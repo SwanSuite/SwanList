@@ -113,6 +113,90 @@ struct ListConcurrencyTests {
     }
 
     @Test
+    func attachingAnObserverAllowsOtherReadersAndDelaysWriters() async {
+        let list = List<Int, RWLock>()
+        list.pushBack(1)
+        let entered = TestSignal()
+        let resume = TestSignal()
+        let observed = OSAllocatedUnfairLock(initialState: [Int]())
+        let observer = InsertionObserver { value in
+            observed.withLock { $0.append(value) }
+            if value == 1 {
+                entered.signal()
+                #expect(resume.wait())
+            }
+        }
+
+        let attachment = Task.detached { list.attachObserver(observer) }
+        #expect(entered.wait())
+        let canRead = list.lock.tryReadLock()
+        #expect(canRead)
+        if canRead {
+            list.lock.unlock()
+        }
+        #expect(!canWrite(list.lock))
+
+        let otherAttached = TestSignal()
+        let other = InsertionObserver(id: 1) { _ in }
+        let otherAttachment = Task.detached {
+            list.attachObserver(other)
+            list.attachObserver(observer)
+            otherAttached.signal()
+        }
+        #expect(otherAttached.wait())
+        let writer = Task.detached { list.pushBack(2) }
+        resume.signal()
+
+        await attachment.value
+        await otherAttachment.value
+        _ = await writer.value
+        #expect(observed.withLock { $0 } == [1, 2])
+        withExtendedLifetime(observer) {}
+    }
+
+    @Test
+    func equalObserversAreRegisteredOnceAndHeldWeakly() {
+        let list = List<Int, RWLock>()
+        let firstValues = OSAllocatedUnfairLock(initialState: [Int]())
+        let secondValues = OSAllocatedUnfairLock(initialState: [Int]())
+        var first: InsertionObserver? = InsertionObserver { value in firstValues.withLock { $0.append(value) } }
+        let second = InsertionObserver { value in secondValues.withLock { $0.append(value) } }
+
+        if let first {
+            #expect(first == second)
+            list.attachObserver(first)
+        }
+        list.pushBack(1)
+        list.attachObserver(second)
+        list.pushBack(2)
+        #expect(secondValues.withLock { $0 }.isEmpty)
+
+        first = nil
+        list.attachObserver(second)
+        list.pushBack(3)
+
+        #expect(firstValues.withLock { $0 } == [1, 2])
+        #expect(secondValues.withLock { $0 } == [1, 2, 3])
+        withExtendedLifetime(second) {}
+    }
+
+    private final class InsertionObserver: ListMutationObserver, Hashable {
+        private let id: Int
+        private let onInsert: @Sendable (Int) -> Void
+
+        init(id: Int = 0, _ onInsert: @escaping @Sendable (Int) -> Void) {
+            self.id = id
+            self.onInsert = onInsert
+        }
+
+        func didInsert(_ element: ListElement<Int>) { onInsert(element.object) }
+        func willRemove(_ element: ListElement<Int>) {}
+
+        static func == (lhs: InsertionObserver, rhs: InsertionObserver) -> Bool { lhs.id == rhs.id }
+        func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    }
+
+    @Test
     func concurrentAppendsAndSnapshotsPreserveListTopology() async {
         let list = List<Int, RWLock>()
         let reader = Task.detached {
