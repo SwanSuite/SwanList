@@ -10,6 +10,17 @@ import SwanList
 import Testing
 
 struct ListInsertionTests {
+    @Test
+    func plusEqualsPrependsAValue() {
+        let list = List<Int, RWLock>()
+        list.pushBack(2)
+
+        let result = 1 += list
+
+        #expect(result === list)
+        #expect(list.compactMap() == [1, 2])
+    }
+
     @Test(arguments: [ListInsertionStrategy.checked, .assumingMembership])
     func insertionKeepsEndpointsAndLinksInBothDirections(strategy: ListInsertionStrategy) throws {
         let list = List<Int, RWLock>()

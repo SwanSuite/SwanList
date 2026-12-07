@@ -57,6 +57,10 @@ public extension FrontAppendable where Element: ObjectContainer {
     /// Prepends a value to the list on the right.
     @discardableResult @inlinable @inline(__always)
     static func +> (object: Element.T, list: Self) -> Self { list.pushFront(object) }
+
+    /// Prepends a value to the list on the right.
+    @discardableResult @inlinable @inline(__always)
+    static func += (object: Element.T, list: Self) -> Self { list.pushFront(object) }
 }
 
 public extension FrontAppendable where Self: HasRWLock & HasTail & HasCount {
