@@ -82,10 +82,15 @@ extension WeakList: FrontModifiable, BackModifiable, ListIterator, Maintainable 
 // ==========================================
 
 /// Receives element updates synchronously under the list's write lock.
-@_spi(ListObservation)
+///
+/// Keep callbacks short and avoid calling back into the list or editing elements.
 public protocol ListMutationObserver<Element>: AnyObject, Sendable {
     associatedtype Element: ListElementProtocol
+
+    /// Called after insertion or a value edit, and for existing elements on attachment.
     func didInsert(_ element: Element)
+
+    /// Called before removal or a value edit.
     func willRemove(_ element: Element)
 }
 
@@ -116,7 +121,9 @@ open class AbstractList<Element: ListElementProtocol, Lock: RWLocking>: @uncheck
     private var observers: WeakList<any AnyObject & Sendable, VoidLock>?
 
     /// Registers an observer and reports existing elements as insertions under the write lock.
-    @_spi(ListObservation)
+    ///
+    /// The list holds the observer weakly. Keep a strong reference for as long
+    /// as you need notifications. Attaching the same live observer again has no effect.
     public final func attachObserver(_ observer: any ListMutationObserver<Element>) {
         lock.writeLock()
         defer { lock.unlock() }
