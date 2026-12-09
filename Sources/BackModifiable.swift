@@ -85,8 +85,8 @@ public extension BackAppendable where Self: HasRWLock & HasHead & HasCount {
         tail?.next = element
         tail = element
         count += 1
-        listDidInsert(element)
         lock.unlock()
+        listDidInsert(element)
         return self
     }
 }
@@ -100,8 +100,8 @@ public extension BackAppendable where Self: HasRWLock & HasCount {
         element.prev = tail
         tail = element
         count += 1
-        listDidInsert(element)
         lock.unlock()
+        listDidInsert(element)
         return self
     }
 }
@@ -175,15 +175,19 @@ public extension BackRemovable where Self: HasRWLock & HasHead & HasCount, Eleme
     @discardableResult @inlinable @inline(__always)
     func popBack() -> Element? {
         lock.writeLock()
-        defer { lock.unlock() }
-        guard let element = tail else { return nil }
-        listWillRemove(element)
+        guard let element = tail else {
+            lock.unlock()
+            return nil
+        }
+        (self as? any ListCursorStorage)?.clearCursor(removing: element)
         tail = element.prev
         if tail == nil { head = nil }
         tail?.next = nil
         element.prev = nil
         assert(count > 0)
         count -= 1
+        lock.unlock()
+        listDidRemove(element)
         return element
     }
 }

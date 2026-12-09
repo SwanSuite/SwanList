@@ -114,9 +114,9 @@ open class AbstractList<Element: ListElementProtocol, Lock: RWLocking>: @uncheck
     /// Changes a linked element's value, notifying observers before and after the edit.
     /// The caller must pass an element that belongs to this list and must not reenter it.
     public final func modifyValue(of element: Element, _ body: (inout Element.T) throws -> Void) rethrows {
-        lock.writeLock()
-        defer { lock.unlock() }
         try withUpdateNotifications(element) {
+            lock.writeLock()
+            defer { lock.unlock() }
             try body(&element.object)
         }
     }

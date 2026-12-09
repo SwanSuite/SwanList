@@ -28,6 +28,7 @@ public extension ElementRemover where Self: HasRWLock & HasCount {
         _remove(element)
         count -= 1
         lock.unlock()
+        listDidRemove(element)
     }
 
     /// Unlinks the specified elements under one write lock.
@@ -38,6 +39,7 @@ public extension ElementRemover where Self: HasRWLock & HasCount {
         for element in elements { _remove(element) }
         count -= elements.count
         lock.unlock()
+        for element in elements { listDidRemove(element) }
     }
 }
 
@@ -45,7 +47,7 @@ extension ElementRemover {
     /// Unlinks an element already in the container. Call while holding the write lock.
     @inlinable @inline(__always)
     func _remove(_ element: Element) {
-        listWillRemove(element)
+        (self as? any ListCursorStorage)?.clearCursor(removing: element)
         if let prev = element.prev {
             prev.next = element.next
         } else {

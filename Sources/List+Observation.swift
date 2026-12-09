@@ -9,10 +9,9 @@
 import os
 import SwanCore
 
-/// Receives element updates synchronously under the list's lock.
-/// Initial insertions are reported under the read lock, and mutations under the write lock.
-///
-/// Keep callbacks short and avoid calling back into the list or editing elements.
+/// Receives element updates synchronously outside the list's lock.
+/// Callbacks from concurrent operations may overlap. Use the list's lock to
+/// synchronize access to an element's live payload or links.
 public protocol ListMutationObserver<Element>: ListInsertionHooks, ListRemovalHooks, Sendable
 where Element: ListElementProtocol {
     // Keep Element inference working for observers using the original callbacks.
@@ -21,8 +20,8 @@ where Element: ListElementProtocol {
     /// Called after insertion and for existing elements on attachment.
     func listDidInsert(_ element: Element)
 
-    /// Called before removal.
-    func listWillRemove(_ element: Element)
+    /// Called after the element has been unlinked.
+    func listDidRemove(_ element: Element)
 
     /// Called before editing the element's value.
     func listWillUpdate(_ element: Element)
@@ -33,13 +32,13 @@ where Element: ListElementProtocol {
 
 public extension ListMutationObserver {
     func listDidInsert(_ element: Element) {}
-    func listWillRemove(_ element: Element) {}
+    func listDidRemove(_ element: Element) {}
     func listWillUpdate(_ element: Element) {}
     func listDidUpdate(_ element: Element) {}
 }
 
 extension AbstractList {
-    /// Registers an observer and reports existing elements as insertions under the read lock.
+    /// Registers an observer and reports existing elements as insertions after releasing the read lock.
     ///
     /// The list holds the observer weakly. Keep a strong reference for as long as you need
     /// notifications. Attaching an equal live observer has no effect. Hashable observers use value
@@ -47,14 +46,20 @@ extension AbstractList {
     /// while an observer is registered.
     public final func attachObserver(_ observer: any ListMutationObserver<Element>) {
         lock.readLock()
-        defer { lock.unlock() }
+        guard observers.withLockUnchecked({ $0.insert(observer).inserted }) else {
+            lock.unlock()
+            return
+        }
 
-        guard observers.withLockUnchecked({ $0.insert(observer).inserted }) else { return }
-
+        var elements: [Element] = []
         var element = head
         while let current = element {
-            observer.listDidInsert(current)
+            elements.append(current)
             element = current.next
+        }
+        lock.unlock()
+        for element in elements {
+            observer.listDidInsert(element)
         }
     }
 
@@ -64,11 +69,10 @@ extension AbstractList {
         }
     }
 
-    public final func listWillRemove(_ element: Element) {
-        if cursor === element {
-            cursor = nil
+    public final func listDidRemove(_ element: Element) {
+        for observer in observerSnapshot() {
+            observer.listDidRemove(element)
         }
-        notifyWillRemove(element)
     }
 
     func withUpdateNotifications(_ element: Element, _ body: () throws -> Void) rethrows {
@@ -84,16 +88,24 @@ extension AbstractList {
         try body()
     }
 
-    private func notifyWillRemove(_ element: Element) {
-        for observer in observerSnapshot() {
-            observer.listWillRemove(element)
-        }
-    }
-
     private func observerSnapshot() -> [any ListMutationObserver<Element>] {
         observers.withLockUnchecked { storage in
             storage.removeDeallocated()
             return storage.compactMap { $0 as? any ListMutationObserver<Element> }
+        }
+    }
+}
+
+@usableFromInline
+protocol ListCursorStorage {
+    func clearCursor(removing element: AnyObject)
+}
+
+extension AbstractList: ListCursorStorage {
+    @usableFromInline
+    func clearCursor(removing element: AnyObject) {
+        if cursor === element {
+            cursor = nil
         }
     }
 }

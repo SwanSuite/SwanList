@@ -76,8 +76,8 @@ public extension FrontAppendable where Self: HasRWLock & HasTail & HasCount {
         head?.prev = element
         head = element
         count += 1
-        listDidInsert(element)
         lock.unlock()
+        listDidInsert(element)
         return self
     }
 }
@@ -91,8 +91,8 @@ public extension FrontAppendable where Self: HasRWLock & HasCount {
         element.next = head
         head = element
         count += 1
-        listDidInsert(element)
         lock.unlock()
+        listDidInsert(element)
         return self
     }
 }
@@ -166,15 +166,19 @@ public extension FrontRemovable where Self: HasRWLock & HasTail & HasCount, Elem
     @discardableResult @inlinable @inline(__always)
     func popFront() -> Element? {
         lock.writeLock()
-        defer { lock.unlock() }
-        guard let element = head else { return nil }
-        listWillRemove(element)
+        guard let element = head else {
+            lock.unlock()
+            return nil
+        }
+        (self as? any ListCursorStorage)?.clearCursor(removing: element)
         head = element.next
         if head == nil { tail = nil }
         head?.prev = nil
         element.next = nil
         assert(count > 0)
         count -= 1
+        lock.unlock()
+        listDidRemove(element)
         return element
     }
 }

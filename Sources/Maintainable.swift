@@ -46,19 +46,19 @@ public extension Maintainable where Self: HasRWLock & ElementRemover {
         guard !pending.isEmpty else { return }
 
         lock.writeLock()
-        defer { lock.unlock() }
-
-        var removed = 0
+        var removed: [Element] = []
         var cursor = head
         while let current = cursor, !pending.isEmpty {
             cursor = current.next
             if pending.remove(ObjectIdentifier(current)) != nil {
                 _remove(current)
-                removed += 1
+                removed.append(current)
             }
         }
         if let counted = self as? any HasCount {
-            counted.count -= removed
+            counted.count -= removed.count
         }
+        lock.unlock()
+        for element in removed { listDidRemove(element) }
     }
 }

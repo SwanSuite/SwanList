@@ -73,15 +73,19 @@ extension AbstractList {
         target: ModifyTarget, strategy: ListInsertionStrategy
     ) -> Element? {
         lock.writeLock()
-        defer { lock.unlock() }
-
-        guard let anchor = reference() else { return nil }
+        guard let anchor = reference() else {
+            lock.unlock()
+            return nil
+        }
         if case .checked = strategy {
             var current = head
             while let element = current, element !== anchor {
                 current = element.next
             }
-            guard current != nil else { return nil }
+            guard current != nil else {
+                lock.unlock()
+                return nil
+            }
         }
 
         let element = Element(object)
@@ -105,6 +109,7 @@ extension AbstractList {
             tail = element
         }
         count += 1
+        lock.unlock()
         listDidInsert(element)
         return element
     }

@@ -113,7 +113,7 @@ struct ListConcurrencyTests {
     }
 
     @Test
-    func attachingAnObserverAllowsOtherReadersAndDelaysWriters() async {
+    func attachingAnObserverDeliversItsSnapshotOutsideTheListLock() async {
         let list = List<Int, RWLock>()
         list.pushBack(1)
         let entered = TestSignal()
@@ -134,7 +134,7 @@ struct ListConcurrencyTests {
         if canRead {
             list.lock.unlock()
         }
-        #expect(!canWrite(list.lock))
+        #expect(canWrite(list.lock))
 
         let otherAttached = TestSignal()
         let other = InsertionObserver(id: 1) { _ in }
@@ -144,12 +144,11 @@ struct ListConcurrencyTests {
             otherAttached.signal()
         }
         #expect(otherAttached.wait())
-        let writer = Task.detached { list.pushBack(2) }
+        list.pushBack(2)
         resume.signal()
 
         await attachment.value
         await otherAttachment.value
-        _ = await writer.value
         #expect(observed.withLock { $0 } == [1, 2])
         withExtendedLifetime(observer) {}
     }
@@ -183,7 +182,7 @@ struct ListConcurrencyTests {
     @Test
     func observerReceivesSeparateInsertionRemovalAndUpdateEvents() throws {
         let list = List<Int, RWLock>()
-        let observer = MutationObserver()
+        let observer = MutationObserver { #expect(canWrite(list.lock)) }
         list.pushBack(1)
         list.attachObserver(observer)
         list.pushBack(2)
@@ -192,7 +191,7 @@ struct ListConcurrencyTests {
         _ = list.popFront() as ListElement<Int>?
 
         #expect(observer.events.withLock { $0 } == [
-            .inserted(1), .inserted(2), .willUpdate(1), .didUpdate(3), .willRemove(3)
+            .inserted(1), .inserted(2), .willUpdate(1), .didUpdate(3), .didRemove(3)
         ])
     }
 
@@ -201,19 +200,24 @@ struct ListConcurrencyTests {
 
         enum Event: Equatable, Sendable {
             case inserted(Int)
-            case willRemove(Int)
+            case didRemove(Int)
             case willUpdate(Int)
             case didUpdate(Int)
         }
 
         let events = OSAllocatedUnfairLock(initialState: [Event]())
+        private let checkLock: @Sendable () -> Void
+
+        init(checkLock: @escaping @Sendable () -> Void) {
+            self.checkLock = checkLock
+        }
 
         func listDidInsert(_ element: Element) {
             record(.inserted(element.object))
         }
 
-        func listWillRemove(_ element: Element) {
-            record(.willRemove(element.object))
+        func listDidRemove(_ element: Element) {
+            record(.didRemove(element.object))
         }
 
         func listWillUpdate(_ element: Element) {
@@ -225,6 +229,7 @@ struct ListConcurrencyTests {
         }
 
         private func record(_ event: Event) {
+            checkLock()
             events.withLock { $0.append(event) }
         }
     }

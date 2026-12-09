@@ -64,7 +64,7 @@ public protocol HasCount: AnyObject {
 public protocol ListInsertionHooks: AnyObject {
     associatedtype Element
 
-    /// Called while the write lock is held when the operation uses one.
+    /// Called outside the write lock when the operation uses one.
     func listDidInsert(_ element: Element)
 }
 
@@ -72,16 +72,16 @@ public extension ListInsertionHooks {
     func listDidInsert(_ element: Element) {}
 }
 
-/// Receives the element before a list removal changes its links.
+/// Receives the element after a list removal clears its links.
 public protocol ListRemovalHooks: AnyObject {
     associatedtype Element
 
-    /// Called while the write lock is held when the operation uses one.
-    func listWillRemove(_ element: Element)
+    /// Called outside the write lock when the operation uses one.
+    func listDidRemove(_ element: Element)
 }
 
 public extension ListRemovalHooks {
-    func listWillRemove(_ element: Element) {}
+    func listDidRemove(_ element: Element) {}
 }
 
 // ==========================================
