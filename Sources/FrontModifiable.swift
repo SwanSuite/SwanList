@@ -76,6 +76,7 @@ public extension FrontAppendable where Self: HasRWLock & HasTail & HasCount {
         head?.prev = element
         head = element
         count += 1
+        (self as? any ListKeySubscriptionSource<Element>)?.notifyKeySubscriptions(.inserted, element: element)
         lock.unlock()
         listDidInsert(element)
         return self
@@ -91,6 +92,7 @@ public extension FrontAppendable where Self: HasRWLock & HasCount {
         element.next = head
         head = element
         count += 1
+        (self as? any ListKeySubscriptionSource<Element>)?.notifyKeySubscriptions(.inserted, element: element)
         lock.unlock()
         listDidInsert(element)
         return self
@@ -177,6 +179,7 @@ public extension FrontRemovable where Self: HasRWLock & HasTail & HasCount, Elem
         element.next = nil
         assert(count > 0)
         count -= 1
+        (self as? any ListKeySubscriptionSource<Element>)?.notifyKeySubscriptions(.removed, element: element)
         lock.unlock()
         listDidRemove(element)
         return element

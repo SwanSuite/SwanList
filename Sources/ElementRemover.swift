@@ -27,6 +27,7 @@ public extension ElementRemover where Self: HasRWLock & HasCount {
         lock.writeLock()
         _remove(element)
         count -= 1
+        (self as? any ListKeySubscriptionSource<Element>)?.notifyKeySubscriptions(.removed, element: element)
         lock.unlock()
         listDidRemove(element)
     }
@@ -38,6 +39,9 @@ public extension ElementRemover where Self: HasRWLock & HasCount {
         lock.writeLock()
         for element in elements { _remove(element) }
         count -= elements.count
+        if let source = self as? any ListKeySubscriptionSource<Element> {
+            for element in elements { source.notifyKeySubscriptions(.removed, element: element) }
+        }
         lock.unlock()
         for element in elements { listDidRemove(element) }
     }

@@ -109,6 +109,7 @@ extension AbstractList {
             tail = element
         }
         count += 1
+        notifyKeySubscriptions(.inserted, element: element)
         lock.unlock()
         listDidInsert(element)
         return element

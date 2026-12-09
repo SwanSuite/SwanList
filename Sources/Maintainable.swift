@@ -58,6 +58,9 @@ public extension Maintainable where Self: HasRWLock & ElementRemover {
         if let counted = self as? any HasCount {
             counted.count -= removed.count
         }
+        if let source = self as? any ListKeySubscriptionSource<Element> {
+            for element in removed { source.notifyKeySubscriptions(.removed, element: element) }
+        }
         lock.unlock()
         for element in removed { listDidRemove(element) }
     }

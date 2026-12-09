@@ -106,19 +106,21 @@ open class AbstractList<Element: ListElementProtocol, Lock: RWLocking>: @uncheck
     /// The lock used by the list's built-in operations.
     public let lock = Lock()
 
-    // Only Sendable observers enter the set, and all access stays under this lock.
-    let observers = OSAllocatedUnfairLock(
-        uncheckedState: WeakSet<AnyObject>()
-    )
+    let observers = OSAllocatedUnfairLock(uncheckedState: ListObservers())
 
-    /// Changes a linked element's value, notifying observers before and after the edit.
-    /// The caller must pass an element that belongs to this list and must not reenter it.
+    /// Changes a linked element's value under the list's write lock.
+    /// The caller must pass an element that belongs to this list and must avoid reentering it.
     public final func modifyValue(of element: Element, _ body: (inout Element.T) throws -> Void) rethrows {
-        try withUpdateNotifications(element) {
-            lock.writeLock()
-            defer { lock.unlock() }
-            try body(&element.object)
+        lock.writeLock()
+        defer { lock.unlock() }
+
+        let snapshots = keySnapshots(for: element)
+        defer {
+            for snapshot in snapshots {
+                snapshot.notifyIfChanged()
+            }
         }
+        try body(&element.object)
     }
 
     deinit {

@@ -85,6 +85,7 @@ public extension BackAppendable where Self: HasRWLock & HasHead & HasCount {
         tail?.next = element
         tail = element
         count += 1
+        (self as? any ListKeySubscriptionSource<Element>)?.notifyKeySubscriptions(.inserted, element: element)
         lock.unlock()
         listDidInsert(element)
         return self
@@ -100,6 +101,7 @@ public extension BackAppendable where Self: HasRWLock & HasCount {
         element.prev = tail
         tail = element
         count += 1
+        (self as? any ListKeySubscriptionSource<Element>)?.notifyKeySubscriptions(.inserted, element: element)
         lock.unlock()
         listDidInsert(element)
         return self
@@ -186,6 +188,7 @@ public extension BackRemovable where Self: HasRWLock & HasHead & HasCount, Eleme
         element.prev = nil
         assert(count > 0)
         count -= 1
+        (self as? any ListKeySubscriptionSource<Element>)?.notifyKeySubscriptions(.removed, element: element)
         lock.unlock()
         listDidRemove(element)
         return element

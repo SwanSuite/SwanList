@@ -140,9 +140,9 @@ Use `insert(_:before:)` or `insert(_:after:)` to insert a value beside an existi
 
 ### Observing changes
 
-Implement the `ListMutationObserver` hooks you need and register the observer with `attachObserver(_:)`. The list holds observers weakly. Registration takes a snapshot of the existing elements and calls `listDidInsert` after releasing the read lock.
+Implement the `ListMutationObserver` hooks you need and register the observer with `attachObserver(_:)`. The list holds observers weakly. Registration subscribes to mutation notifications. Use a list traversal to read existing elements.
 
-The list calls `listDidInsert` after insertion and `listDidRemove` after unlinking. Edits through `modifyValue(of:_:)` call `listWillUpdate` before the edit and `listDidUpdate` afterward, even if the edit throws. These callbacks run synchronously outside the list's lock. Callbacks from concurrent operations may overlap. Synchronize any access to live element values or links.
+The list calls `listDidInsert` after insertion and `listDidRemove` after unlinking. These callbacks run synchronously outside the list's lock. Callbacks from concurrent operations may overlap. Synchronize any access to live element values or links.
 
 ### Sorting
 

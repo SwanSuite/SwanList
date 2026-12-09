@@ -8,7 +8,7 @@
 import Foundation
 import os
 import SwanCore
-import SwanList
+@_spi(ListObservation) import SwanList
 import Testing
 
 struct ListConcurrencyTests {
@@ -113,43 +113,19 @@ struct ListConcurrencyTests {
     }
 
     @Test
-    func attachingAnObserverDeliversItsSnapshotOutsideTheListLock() async {
+    func attachingAnObserverReportsSubsequentInsertions() {
         let list = List<Int, RWLock>()
         list.pushBack(1)
-        let entered = TestSignal()
-        let resume = TestSignal()
         let observed = OSAllocatedUnfairLock(initialState: [Int]())
         let observer = InsertionObserver { value in
             observed.withLock { $0.append(value) }
-            if value == 1 {
-                entered.signal()
-                #expect(resume.wait())
-            }
         }
 
-        let attachment = Task.detached { list.attachObserver(observer) }
-        #expect(entered.wait())
-        let canRead = list.lock.tryReadLock()
-        #expect(canRead)
-        if canRead {
-            list.lock.unlock()
-        }
-        #expect(canWrite(list.lock))
+        list.attachObserver(observer)
+        #expect(observed.withLock { $0 }.isEmpty)
 
-        let otherAttached = TestSignal()
-        let other = InsertionObserver(id: 1) { _ in }
-        let otherAttachment = Task.detached {
-            list.attachObserver(other)
-            list.attachObserver(observer)
-            otherAttached.signal()
-        }
-        #expect(otherAttached.wait())
         list.pushBack(2)
-        resume.signal()
-
-        await attachment.value
-        await otherAttachment.value
-        #expect(observed.withLock { $0 } == [1, 2])
+        #expect(observed.withLock { $0 } == [2])
         withExtendedLifetime(observer) {}
     }
 
@@ -175,12 +151,12 @@ struct ListConcurrencyTests {
         list.pushBack(3)
 
         #expect(firstValues.withLock { $0 } == [1, 2])
-        #expect(secondValues.withLock { $0 } == [1, 2, 3])
+        #expect(secondValues.withLock { $0 } == [3])
         withExtendedLifetime(second) {}
     }
 
     @Test
-    func observerReceivesSeparateInsertionRemovalAndUpdateEvents() throws {
+    func observerReceivesInsertionAndRemovalEvents() throws {
         let list = List<Int, RWLock>()
         let observer = MutationObserver { #expect(canWrite(list.lock)) }
         list.pushBack(1)
@@ -191,8 +167,52 @@ struct ListConcurrencyTests {
         _ = list.popFront() as ListElement<Int>?
 
         #expect(observer.events.withLock { $0 } == [
-            .inserted(1), .inserted(2), .willUpdate(1), .didUpdate(3), .didRemove(3)
+            .inserted(2), .didRemove(3)
         ])
+    }
+
+    @Test
+    func keySubscriptionsReportOnlyChangedKeysUnderTheWriteLock() {
+        enum EditError: Error { case changed }
+        final class Record: @unchecked Sendable {
+            var id = 1
+            var name = "old"
+        }
+
+        let list = List<Record, RWLock>()
+        let element = ListElement(Record())
+        list.pushBack(element)
+
+        let changes = OSAllocatedUnfairLock(initialState: [[Int]]())
+        let nameChanges = OSAllocatedUnfairLock(initialState: [[String]]())
+        var idObservation: ListKeyObservation<ListElement<Record>, Int>? = list.observeKey(\.id) {
+            changedElement, oldValue, newValue in
+            #expect(changedElement.object.id == newValue)
+            #expect(!canWrite(list.lock))
+            changes.withLock { $0.append([oldValue, newValue]) }
+        }
+        let nameObservation = list.observeKey(\.name) { _, oldValue, newValue in
+            nameChanges.withLock { $0.append([oldValue, newValue]) }
+        }
+
+        #expect(throws: EditError.changed) {
+            try list.modifyValue(of: element) {
+                $0.id = 2
+                throw EditError.changed
+            }
+        }
+        #expect(changes.withLock { $0 } == [[1, 2]])
+        #expect(nameChanges.withLock { $0 }.isEmpty)
+
+        withExtendedLifetime(idObservation) {}
+        idObservation = nil
+        list.modifyValue(of: element) {
+            $0.id = 3
+            $0.name = "new"
+        }
+        #expect(changes.withLock { $0 } == [[1, 2]])
+        #expect(nameChanges.withLock { $0 } == [["old", "new"]])
+        withExtendedLifetime(nameObservation) {}
     }
 
     private final class MutationObserver: ListMutationObserver {
@@ -201,8 +221,6 @@ struct ListConcurrencyTests {
         enum Event: Equatable, Sendable {
             case inserted(Int)
             case didRemove(Int)
-            case willUpdate(Int)
-            case didUpdate(Int)
         }
 
         let events = OSAllocatedUnfairLock(initialState: [Event]())
@@ -218,14 +236,6 @@ struct ListConcurrencyTests {
 
         func listDidRemove(_ element: Element) {
             record(.didRemove(element.object))
-        }
-
-        func listWillUpdate(_ element: Element) {
-            record(.willUpdate(element.object))
-        }
-
-        func listDidUpdate(_ element: Element) {
-            record(.didUpdate(element.object))
         }
 
         private func record(_ event: Event) {
