@@ -12,12 +12,11 @@ let package = Package(
         .watchOS(.v9)
     ],
     products: [
-        .library(
-            name: "SwanList",
-            targets: ["SwanList"]
-        )
+        .library(name: "SwanList", targets: ["SwanList"])
     ],
-    dependencies: [.package(url: "https://github.com/SwanSuite/SwanCore", from: "1.1.0")],
+    dependencies: [
+        .package(url: "https://github.com/SwanSuite/SwanCore", from: "1.1.0")
+    ],
     targets: [
         .target(
             name: "SwanList",
@@ -26,7 +25,10 @@ let package = Package(
         ),
         .testTarget(
             name: "SwanListTests",
-            dependencies: ["SwanList", .product(name: "SwanCore", package: "SwanCore")],
+            dependencies: [
+                "SwanList",
+                .product(name: "SwanCore", package: "SwanCore")
+            ],
             path: "Tests"
         )
     ]
