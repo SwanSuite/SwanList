@@ -1,17 +1,33 @@
 # SwanList
 
-[![Swift 6](https://img.shields.io/badge/Swift-6-52B1F4.svg)](https://www.swift.org/)
+SwanList — пакет Swift со связными списками и настраиваемой синхронизацией. `List` — двусвязный список, `WeakList` хранит слабые ссылки на объекты, а `ForwardList` — односвязный список.
+
+[![Swift 6](https://img.shields.io/badge/Swift-6-F49124.svg)](https://www.swift.org/)
 [![Swift Package Manager](https://img.shields.io/badge/Swift_Package_Manager-compatible-52B1F4.svg)](https://www.swift.org/documentation/package-manager/)
-![Platforms](https://img.shields.io/badge/platforms-macOS_%7C_iOS_%7C_tvOS_%7C_watchOS-lightgrey.svg)
-[![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-macOS_%7C_iOS_%7C_tvOS_%7C_watchOS-52B1F4.svg)](#требования)
+![Repository Size](https://img.shields.io/github/repo-size/SwanSuite/SwanList?color=lightgray)
+[![GitHub release](https://img.shields.io/github/v/release/SwanSuite/SwanList?color=52B1F4)](https://github.com/SwanSuite/SwanList/releases)
 
 [![English](https://img.shields.io/badge/Language-English-EBAC73.svg)](README.md)
 
-SwanList — пакет Swift со связными списками и настраиваемой синхронизацией. `List` — двусвязный список, `WeakList` хранит слабые ссылки на объекты, а `ForwardList` — односвязный список.
-
 ## Требования
 
-Swift 6.0 или новее. macOS 13, iOS 16, tvOS 16 или watchOS 9 и новее. Протоколы и реализации блокировок предоставляет пакет SwanCore.
+Swift 6.0 или новее. Протоколы и реализации блокировок предоставляет пакет SwanCore.
+
+| Платформа | Минимальная версия |
+| --- | ---: |
+| iOS | 16 |
+| macOS | 13 |
+| tvOS | 16 |
+| watchOS | 9 |
+
+## Подключение
+
+Добавьте пакет к зависимостям и подключите продукт `SwanList` к таргету.
+
+```swift
+.package(url: "https://github.com/SwanSuite/SwanList", from: "1.2.0")
+```
 
 ## Операции со списком
 
